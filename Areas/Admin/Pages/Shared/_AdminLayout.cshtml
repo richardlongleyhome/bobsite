@@ -1,0 +1,57 @@
+@using BobSite.Tenancy
+@inject ITenantContext TenantContext
+@{
+    var tenant = TenantContext.Current;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var section = ViewData["AdminSection"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@ViewData["Title"] | @tenant.Name admin</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="navbar navbar-expand-md navbar-dark bg-dark mb-4">
+        <div class="container-fluid">
+            <span class="navbar-brand">@tenant.Name <small class="text-secondary">admin</small></span>
+            @if (signedIn)
+            {
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#adminNav"
+                        aria-controls="adminNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="adminNav">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item"><a class="nav-link @(section == "pages" ? "active" : "")" asp-area="Admin" asp-page="/Index">Pages</a></li>
+                        <li class="nav-item"><a class="nav-link @(section == "shop" ? "active" : "")" asp-area="Admin" asp-page="/Shop/Index">Shop links</a></li>
+                        <li class="nav-item"><a class="nav-link @(section == "settings" ? "active" : "")" asp-area="Admin" asp-page="/Settings/Index">Settings</a></li>
+                        <li class="nav-item"><a class="nav-link @(section == "users" ? "active" : "")" asp-area="Admin" asp-page="/Users/Index">Users &amp; invites</a></li>
+                    </ul>
+                    <ul class="navbar-nav">
+                        <li class="nav-item"><a class="nav-link" href="/" target="_blank" rel="noopener">View site &#8599;</a></li>
+                        <li class="nav-item">
+                            <form method="post" asp-area="Admin" asp-page="/Account/Logout" class="d-inline">
+                                <button type="submit" class="btn btn-link nav-link">Sign out (@User.Identity!.Name)</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            }
+        </div>
+    </nav>
+
+    <main class="container-xl pb-5">
+        @RenderBody()
+    </main>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/admin.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

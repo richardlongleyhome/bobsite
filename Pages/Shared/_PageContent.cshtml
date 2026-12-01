@@ -1,0 +1,10 @@
+@model BobSite.Services.PageView
+
+<h1 class="page-title">@Model.Title</h1>
+@if (Model.BodyHtml.Length > 0)
+{
+    <div class="content-panel page-body">
+        @* Sanitised on save by ContentSanitizer. *@
+        @Html.Raw(Model.BodyHtml)
+    </div>
+}

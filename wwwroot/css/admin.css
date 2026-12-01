@@ -1,0 +1,30 @@
+body { background: #f4f5f7; }
+
+.admin-card {
+    background: #fff;
+    border: 1px solid #e3e5e8;
+    border-radius: .5rem;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.html-editor {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: .9rem;
+    min-height: 16rem;
+}
+
+.lang-status { font-size: .75rem; }
+
+.table td, .table th { vertical-align: middle; }
+
+.page-child td:first-child { padding-left: 2rem; }
+
+.invite-link {
+    word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.auth-card { max-width: 420px; margin: 3rem auto; }
+
+.col-min { width: 1%; }

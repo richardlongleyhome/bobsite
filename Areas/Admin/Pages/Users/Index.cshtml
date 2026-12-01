@@ -1,0 +1,120 @@
+@page
+@model IndexModel
+@using Microsoft.AspNetCore.Identity
+@{
+    ViewData["Title"] = "Users & invites";
+    var now = DateTime.UtcNow;
+    var me = User.Identity?.Name;
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<h1 class="h3 mb-3">Users &amp; invites</h1>
+
+@if (Model.NewInviteLink is not null)
+{
+    <div class="alert alert-success">
+        <p class="mb-2"><strong>Invite created.</strong> Send this link to the person you're inviting. It works once, and <strong>won't be shown again</strong>.</p>
+        <div class="input-group">
+            <input class="form-control invite-link" id="invite-link" value="@Model.NewInviteLink" readonly />
+        </div>
+    </div>
+}
+
+<div class="admin-card">
+    <h2 class="h5">Admin users</h2>
+    <table class="table mb-0">
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
+                <tr>
+                    <td>
+                        <strong>@(u.DisplayName ?? u.Email)</strong>
+                        <div class="small text-secondary">@u.Email</div>
+                    </td>
+                    <td>
+                        @if (u.LockoutEnd > DateTimeOffset.UtcNow)
+                        {
+                            <span class="badge text-bg-warning">locked out</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        @if (u.UserName != me)
+                        {
+                            <form method="post" asp-page-handler="DeleteUser" asp-route-id="@u.Id" class="d-inline">
+                                <button class="btn btn-sm btn-outline-danger" data-confirm="Remove @u.Email? They will no longer be able to sign in.">Remove</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="text-secondary small">you</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="admin-card">
+    <h2 class="h5">Invite someone</h2>
+    <p class="text-secondary small">
+        There's no public sign-up. New admins register using a single-use link. If you enter an email address, the link can only be used to register that address.
+    </p>
+    <form method="post" asp-page-handler="CreateInvite" class="row g-3 align-items-end">
+        <div asp-validation-summary="ModelOnly" class="text-danger small col-12"></div>
+        <div class="col-md-6">
+            <label asp-for="Input.Email" class="form-label"></label>
+            <input asp-for="Input.Email" class="form-control" />
+            <span asp-validation-for="Input.Email" class="text-danger small"></span>
+        </div>
+        <div class="col-md-2">
+            <label asp-for="Input.Days" class="form-label"></label>
+            <input asp-for="Input.Days" class="form-control" min="1" max="30" />
+            <span asp-validation-for="Input.Days" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary">Create invite link</button>
+        </div>
+    </form>
+</div>
+
+@if (Model.Invites.Count > 0)
+{
+    <div class="admin-card p-0">
+        <h2 class="h5 p-3 mb-0 border-bottom">Recent invites</h2>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr><th>For</th><th>Created</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var i in Model.Invites)
+                    {
+                        <tr>
+                            <td>@(i.Email ?? "anyone with the link")</td>
+                            <td>@i.CreatedUtc.ToString("d MMM yyyy")</td>
+                            <td>
+                                @if (i.UsedUtc is { } used) { <span class="badge text-bg-success">used @used.ToString("d MMM yyyy")</span> }
+                                else if (i.ExpiresUtc <= now) { <span class="badge text-bg-secondary">expired</span> }
+                                else { <span class="badge text-bg-info">open until @i.ExpiresUtc.ToString("d MMM yyyy")</span> }
+                            </td>
+                            <td class="text-end">
+                                @if (i.IsUsable(now))
+                                {
+                                    <form method="post" asp-page-handler="Revoke" asp-route-id="@i.Id" class="d-inline">
+                                        <button class="btn btn-sm btn-outline-danger" data-confirm="Revoke this invite?">Revoke</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

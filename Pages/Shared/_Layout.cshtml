@@ -1,0 +1,114 @@
+﻿@using System.Globalization
+@using BobSite.Localization
+@using BobSite.Services
+@using BobSite.Tenancy
+@inject SiteContentService SiteContent
+@inject ITenantContext TenantContext
+@{
+    var tenant = TenantContext.Current;
+    var menu = await SiteContent.GetMenuAsync();
+    var culture = CultureInfo.CurrentUICulture.Name;
+    var currentKey = ViewData["PageKey"] as string;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var title = ViewData["Title"] as string;
+    var fullTitle = string.IsNullOrEmpty(title) || title == tenant.Name ? tenant.Name : $"{title} | {tenant.Name}";
+}
+<!DOCTYPE html>
+<html lang="@culture" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@fullTitle</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/band.css" />
+</head>
+<body>
+    @* Darkened background: landscape on wide screens, portrait on phones (see site.css). *@
+    <div class="site-bg" aria-hidden="true"></div>
+
+    <header class="site-header">
+        <nav class="navbar navbar-expand-lg" aria-label="Main">
+            <div class="container">
+                <a class="navbar-brand" asp-page="/Index">@tenant.Name</a>
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#siteMenu"
+                        aria-controls="siteMenu" aria-label="Menu">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                @* On large screens this is an inline menu bar; on phones it slides in as a full-height panel. *@
+                <div class="offcanvas-lg offcanvas-end site-menu" tabindex="-1" id="siteMenu" aria-labelledby="siteMenuLabel">
+                    <div class="offcanvas-header">
+                        <span class="offcanvas-title h5" id="siteMenuLabel">@tenant.Name</span>
+                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#siteMenu" aria-label="Close"></button>
+                    </div>
+                    <div class="offcanvas-body">
+                        <ul class="navbar-nav ms-lg-auto">
+                            @foreach (var item in menu)
+                            {
+                                var active = item.Key == currentKey || item.Children.Any(c => c.Key == currentKey);
+                                if (item.Children.Count > 0)
+                                {
+                                    <li class="nav-item dropdown nav-group">
+                                        <a class="nav-link dropdown-toggle @(active ? "active" : "")" href="#" role="button"
+                                           data-bs-toggle="dropdown" aria-expanded="false">@item.Title</a>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            @foreach (var child in item.Children)
+                                            {
+                                                <li>
+                                                    <a class="dropdown-item @(child.Key == currentKey ? "active" : "")" asp-page="@child.RazorPage"
+                                                       aria-current="@(child.Key == currentKey ? "page" : null)">@child.Title</a>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </li>
+                                }
+                                else
+                                {
+                                    <li class="nav-item">
+                                        <a class="nav-link @(active ? "active" : "")" asp-page="@item.RazorPage"
+                                           aria-current="@(active ? "page" : null)">@item.Title</a>
+                                    </li>
+                                }
+                            }
+                        </ul>
+
+                        @if (tenant.Cultures.Count > 1)
+                        {
+                            <div class="dropdown nav-group lang-select">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                                   aria-label="Language">
+                                    <span class="lang-code">@culture.ToUpperInvariant()</span>
+                                    <span class="lang-name">@BandCultureMiddleware.DisplayName(culture)</span>
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    @foreach (var c in tenant.Cultures)
+                                    {
+                                        <li>
+                                            <a class="dropdown-item @(c == culture ? "active" : "")" lang="@c"
+                                               href="/lang/@c?returnUrl=@Uri.EscapeDataString(returnUrl)">@BandCultureMiddleware.DisplayName(c)</a>
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container site-main" role="main">
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">&copy; @DateTime.UtcNow.Year @tenant.Name</div>
+    </footer>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

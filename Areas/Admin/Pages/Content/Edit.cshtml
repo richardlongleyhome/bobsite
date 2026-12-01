@@ -1,0 +1,127 @@
+@page
+@model EditModel
+@using BobSite.Localization
+@{
+    ViewData["Title"] = $"Edit {Model.Definition.DefaultTitle}";
+    var otherLanguages = Model.Editors.Count - 1;
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-page="/Index">Pages</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Definition.DefaultTitle</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">@Model.Definition.DefaultTitle</h1>
+    @if (otherLanguages > 0)
+    {
+        <form method="post" asp-page-handler="Translate" asp-route-key="@Model.Key">
+            <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                    title="Replaces all other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
+                Auto-translate to all languages
+            </button>
+        </form>
+    }
+</div>
+
+@if (!Model.CanTranslate && otherLanguages > 0)
+{
+    <div class="alert alert-secondary small">Automatic translation isn't configured. Set <code>Translation:Provider</code> and the API key in appsettings. You can still enter translations by hand.</div>
+}
+
+<ul class="nav nav-tabs" role="tablist">
+    @foreach (var editor in Model.Editors)
+    {
+        var active = editor.Culture == Model.Lang;
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(active ? "active" : "")" id="tab-@editor.Culture" data-bs-toggle="tab" data-bs-target="#pane-@editor.Culture"
+                    type="button" role="tab" aria-controls="pane-@editor.Culture" aria-selected="@(active ? "true" : "false")">
+                @BandCultureMiddleware.DisplayName(editor.Culture)
+                @if (editor.Culture == Model.SourceCulture)
+                {
+                    <span class="badge text-bg-primary">source</span>
+                }
+                else if (!editor.Exists)
+                {
+                    <span class="badge text-bg-light border">missing</span>
+                }
+                else if (editor.IsOutdated)
+                {
+                    <span class="badge text-bg-warning">outdated</span>
+                }
+                else if (editor.IsMachineTranslated)
+                {
+                    <span class="badge text-bg-info">auto</span>
+                }
+            </button>
+        </li>
+    }
+</ul>
+
+<div class="tab-content admin-card border-top-0 rounded-top-0">
+    @foreach (var editor in Model.Editors)
+    {
+        var active = editor.Culture == Model.Lang;
+        var isSource = editor.Culture == Model.SourceCulture;
+        <div class="tab-pane fade @(active ? "show active" : "")" id="pane-@editor.Culture" role="tabpanel" aria-labelledby="tab-@editor.Culture" tabindex="0">
+            @if (editor.IsOutdated)
+            {
+                <div class="alert alert-warning small">The @Model.SourceCulture.ToUpperInvariant() text has changed since this was last updated.</div>
+            }
+
+            <form method="post" asp-page-handler="Save" asp-route-key="@Model.Key">
+                @if (active)
+                {
+                    <div asp-validation-summary="All" class="text-danger small"></div>
+                }
+                <input type="hidden" name="Input.Culture" value="@editor.Culture" />
+
+                <div class="mb-3">
+                    <label class="form-label" for="title-@editor.Culture">Title @(Model.Definition.IsGroup ? "(menu label)" : "(heading and menu label)")</label>
+                    <input class="form-control" id="title-@editor.Culture" name="Input.Title" value="@editor.Title" maxlength="200" lang="@editor.Culture" />
+                </div>
+
+                @if (!Model.Definition.IsGroup)
+                {
+                    <div class="mb-3">
+                        <label class="form-label" for="body-@editor.Culture">Content (HTML)</label>
+                        <textarea class="form-control html-editor" id="body-@editor.Culture" name="Input.BodyHtml" rows="14" lang="@editor.Culture">@editor.BodyHtml</textarea>
+                        <div class="form-text">
+                            Allowed: paragraphs, headings (h2&ndash;h6), bold/italic, lists, links, images, tables, blockquotes.
+                            Anything else (scripts, styles, embeds) is removed when you save.
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" name="Input.BodyHtml" value="" />
+                }
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <button type="submit" class="btn btn-primary">Save @editor.Culture.ToUpperInvariant()</button>
+                    @if (!isSource)
+                    {
+                        <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                                formaction="@Url.Page("/Content/Edit", "Translate", new { key = Model.Key, target = editor.Culture })"
+                                title="Replace this language with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
+                            Auto-translate from @Model.SourceCulture.ToUpperInvariant()
+                        </button>
+                    }
+                    @if (editor.UpdatedUtc is { } updated)
+                    {
+                        <span class="text-secondary small ms-auto">Last updated @updated.ToString("d MMM yyyy HH:mm") UTC</span>
+                    }
+                </div>
+            </form>
+        </div>
+    }
+</div>
+
+@if (Model.Editors.Count == 1)
+{
+    <p class="text-secondary small">Only one language is enabled. Add more under <a asp-page="/Settings/Index">Settings</a>.</p>
+}

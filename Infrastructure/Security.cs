@@ -1,0 +1,78 @@
+using System.Security.Claims;
+using BobSite.Data.Entities;
+using BobSite.Tenancy;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+
+namespace BobSite.Infrastructure;
+
+public static class BandClaims
+{
+    public const string BandId = "bobsite:band_id";
+}
+
+/// <summary>Adds the user's band to their sign-in cookie.</summary>
+public sealed class BandUserClaimsPrincipalFactory(
+    UserManager<ApplicationUser> userManager,
+    IOptions<IdentityOptions> options)
+    : UserClaimsPrincipalFactory<ApplicationUser>(userManager, options)
+{
+    protected override async Task<ClaimsIdentity> GenerateClaimsAsync(ApplicationUser user)
+    {
+        var identity = await base.GenerateClaimsAsync(user);
+        identity.AddClaim(new Claim(BandClaims.BandId, user.BandId.ToString()));
+        return identity;
+    }
+}
+
+/// <summary>Signed-in user must belong to the band whose site is being served.</summary>
+public sealed class SameBandRequirement : IAuthorizationRequirement
+{
+    public const string PolicyName = "BandAdmin";
+}
+
+public sealed class SameBandHandler(ITenantContext tenant) : AuthorizationHandler<SameBandRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, SameBandRequirement requirement)
+    {
+        var claim = context.User.FindFirst(BandClaims.BandId)?.Value;
+        if (tenant.HasTenant && claim == tenant.Current.BandId.ToString())
+            context.Succeed(requirement);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Conservative security headers. Relax the CSP deliberately when embedding (e.g. YouTube) in later phases.</summary>
+public sealed class SecurityHeadersMiddleware(RequestDelegate next, IConfiguration config)
+{
+    private readonly string _adminPrefix = "/" + config.GetValue("Admin:Path", "admin")!.Trim('/');
+
+    public Task InvokeAsync(HttpContext context)
+    {
+        var headers = context.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        headers["Content-Security-Policy"] =
+            "default-src 'self'; " +
+            "img-src 'self' https: data:; " +
+            "style-src 'self'; " +
+            "script-src 'self'; " +
+            "font-src 'self'; " +
+            "connect-src 'self'; " +
+            "frame-ancestors 'none'; " +
+            "base-uri 'self'; " +
+            "form-action 'self'; " +
+            "object-src 'none'";
+
+        if (context.Request.Path.StartsWithSegments(_adminPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            headers["X-Robots-Tag"] = "noindex, nofollow";
+            headers["Cache-Control"] = "no-store";
+        }
+
+        return next(context);
+    }
+}

@@ -1,0 +1,42 @@
+@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Create your admin account";
+}
+
+<div class="admin-card auth-card">
+    <h1 class="h4 mb-3">Create your admin account</h1>
+    <form method="post">
+        <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+        <input type="hidden" asp-for="Code" />
+        <div class="mb-3">
+            <label asp-for="Input.Email" class="form-label">Email</label>
+            @if (Model.LockedEmail is not null)
+            {
+                <input asp-for="Input.Email" class="form-control" readonly autocomplete="username" />
+            }
+            else
+            {
+                <input asp-for="Input.Email" class="form-control" autocomplete="username" autofocus />
+            }
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.DisplayName" class="form-label"></label>
+            <input asp-for="Input.DisplayName" class="form-control" autocomplete="name" />
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.Password" class="form-label">Password</label>
+            <input asp-for="Input.Password" class="form-control" autocomplete="new-password" />
+            <div class="form-text">At least 12 characters, with upper and lower case letters and a number.</div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.ConfirmPassword" class="form-label"></label>
+            <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" />
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Create account</button>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

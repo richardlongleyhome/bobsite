@@ -1,0 +1,99 @@
+@page
+@model EditModel
+@using BobSite.Data.Entities
+@using BobSite.Localization
+@{
+    ViewData["Title"] = "Edit shop link";
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-page="Index">Shop links</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Edit</li>
+    </ol>
+</nav>
+
+<div class="admin-card">
+    <h2 class="h5">Link</h2>
+    <form method="post" asp-page-handler="Link" asp-route-id="@Model.Id" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="text-danger small col-12"></div>
+        <div class="col-md-2">
+            <label asp-for="Link.Category" class="form-label">Category</label>
+            <select asp-for="Link.Category" asp-items="Html.GetEnumSelectList<ShopCategory>()" class="form-select"></select>
+        </div>
+        <div class="col-md-8">
+            <label asp-for="Link.Url" class="form-label"></label>
+            <input asp-for="Link.Url" class="form-control" />
+            <span asp-validation-for="Link.Url" class="text-danger small"></span>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <div class="form-check mb-2">
+                <input asp-for="Link.IsEnabled" class="form-check-input" />
+                <label asp-for="Link.IsEnabled" class="form-check-label"></label>
+            </div>
+        </div>
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary">Save link</button>
+            <a class="btn btn-link" href="@Model.Entity.Url" target="_blank" rel="noopener noreferrer">Test link &#8599;</a>
+        </div>
+    </form>
+</div>
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+    <h2 class="h5 mb-0">Label &amp; description</h2>
+    @if (Model.Cultures.Count > 1)
+    {
+        <form method="post" asp-page-handler="Translate" asp-route-id="@Model.Id">
+            <button type="submit" class="btn btn-sm btn-outline-primary" disabled="@(!Model.CanTranslate)">Auto-translate to all languages</button>
+        </form>
+    }
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+    @foreach (var culture in Model.Cultures)
+    {
+        var t = Model.Entity.Translations.FirstOrDefault(x => x.Culture == culture);
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(culture == Model.Lang ? "active" : "")" data-bs-toggle="tab" data-bs-target="#pane-@culture" type="button" role="tab"
+                    aria-selected="@(culture == Model.Lang ? "true" : "false")">
+                @BandCultureMiddleware.DisplayName(culture)
+                @if (culture == Model.SourceCulture) { <span class="badge text-bg-primary">source</span> }
+                else if (t is null || t.Label.Length == 0) { <span class="badge text-bg-light border">missing</span> }
+                else if (t.IsMachineTranslated) { <span class="badge text-bg-info">auto</span> }
+            </button>
+        </li>
+    }
+</ul>
+<div class="tab-content admin-card border-top-0 rounded-top-0">
+    @foreach (var culture in Model.Cultures)
+    {
+        var t = Model.Entity.Translations.FirstOrDefault(x => x.Culture == culture);
+        <div class="tab-pane fade @(culture == Model.Lang ? "show active" : "")" id="pane-@culture" role="tabpanel" tabindex="0">
+            <form method="post" asp-page-handler="Text" asp-route-id="@Model.Id">
+                <input type="hidden" name="Text.Culture" value="@culture" />
+                <div class="mb-3">
+                    <label class="form-label" for="label-@culture">Label</label>
+                    <input class="form-control" id="label-@culture" name="Text.Label" value="@t?.Label" maxlength="200" lang="@culture" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="desc-@culture">Description <span class="text-secondary">(optional)</span></label>
+                    <textarea class="form-control" id="desc-@culture" name="Text.Description" rows="3" maxlength="1000" lang="@culture">@t?.Description</textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Save @culture.ToUpperInvariant()</button>
+                @if (culture != Model.SourceCulture)
+                {
+                    <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                            formaction="@Url.Page("/Shop/Edit", "Translate", new { id = Model.Id, target = culture })">
+                        Auto-translate from @Model.SourceCulture.ToUpperInvariant()
+                    </button>
+                }
+            </form>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

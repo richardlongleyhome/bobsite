@@ -1,0 +1,59 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace BobSite.Data.Entities;
+
+/// <summary>A tenant: one band, served on its own domain(s).</summary>
+public class Band
+{
+    public int Id { get; set; }
+
+    [MaxLength(200)]
+    public required string Name { get; set; }
+
+    /// <summary>Short url-safe identifier, used for folders such as /bands/{slug}/.</summary>
+    [MaxLength(100)]
+    public required string Slug { get; set; }
+
+    /// <summary>Culture that content is authored in, and the fallback for missing translations.</summary>
+    [MaxLength(20)]
+    public string DefaultCulture { get; set; } = "en";
+
+    /// <summary>Landscape background (desktop/tablet). Site-relative path or https URL.</summary>
+    [MaxLength(500)]
+    public string? BackgroundLandscape { get; set; }
+
+    /// <summary>Portrait background (phone). Site-relative path or https URL.</summary>
+    [MaxLength(500)]
+    public string? BackgroundPortrait { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+
+    public List<BandDomain> Domains { get; set; } = [];
+    public List<BandLanguage> Languages { get; set; } = [];
+}
+
+/// <summary>A host name that serves a band, e.g. rumkicks.com, www.rumkicks.com.</summary>
+public class BandDomain
+{
+    public int Id { get; set; }
+    public int BandId { get; set; }
+    public Band? Band { get; set; }
+
+    [MaxLength(253)]
+    public required string HostName { get; set; }
+}
+
+/// <summary>A language offered on a band's site.</summary>
+public class BandLanguage : IBandScoped
+{
+    public int Id { get; set; }
+    public int BandId { get; set; }
+
+    [MaxLength(20)]
+    public required string Culture { get; set; }
+
+    public bool IsEnabled { get; set; } = true;
+    public int SortOrder { get; set; }
+}

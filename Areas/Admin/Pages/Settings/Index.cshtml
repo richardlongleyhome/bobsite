@@ -1,0 +1,102 @@
+@page
+@model IndexModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Settings";
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<h1 class="h3 mb-3">Settings</h1>
+
+<div class="admin-card">
+    <h2 class="h5">General</h2>
+    <form method="post" asp-page-handler="General">
+        <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+        <div class="mb-3">
+            <label asp-for="General.Name" class="form-label"></label>
+            <input asp-for="General.Name" class="form-control" />
+            <span asp-validation-for="General.Name" class="text-danger small"></span>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label asp-for="General.BackgroundLandscape" class="form-label"></label>
+                <input asp-for="General.BackgroundLandscape" class="form-control" placeholder="/bands/@Model.Band.Slug/bg-landscape.jpg" />
+                <span asp-validation-for="General.BackgroundLandscape" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="General.BackgroundPortrait" class="form-label"></label>
+                <input asp-for="General.BackgroundPortrait" class="form-control" placeholder="/bands/@Model.Band.Slug/bg-portrait.jpg" />
+                <span asp-validation-for="General.BackgroundPortrait" class="text-danger small"></span>
+            </div>
+            <div class="col-12 form-text mt-1">
+                Images are darkened automatically. Put files in <code>wwwroot/bands/@Model.Band.Slug/</code> (image upload comes in a later phase).
+                Suggested sizes: landscape 2560&times;1440, portrait 1080&times;1920.
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+</div>
+
+<div class="admin-card">
+    <h2 class="h5">Languages</h2>
+    <p class="text-secondary small">
+        Content is written in the default language and translated into the others.
+        Visitors see their browser's language if it's available, and can switch with the language menu.
+    </p>
+    <table class="table">
+        <tbody>
+            @foreach (var lang in Model.Languages)
+            {
+                var info = CultureInfo.GetCultureInfo(lang.Culture);
+                var isDefault = lang.Culture == Model.Band.DefaultCulture;
+                <tr>
+                    <td>
+                        <strong>@info.EnglishName</strong> <span class="text-secondary">@info.NativeName &middot; @lang.Culture</span>
+                        @if (isDefault) { <span class="badge text-bg-primary ms-1">default</span> }
+                        @if (!lang.IsEnabled) { <span class="badge text-bg-secondary ms-1">hidden</span> }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        @if (!isDefault)
+                        {
+                            <form method="post" asp-page-handler="ToggleLanguage" asp-route-id="@lang.Id" class="d-inline">
+                                <button class="btn btn-sm btn-outline-secondary">@(lang.IsEnabled ? "Hide" : "Show")</button>
+                            </form>
+                            <form method="post" asp-page-handler="MakeDefault" asp-route-id="@lang.Id" class="d-inline">
+                                <button class="btn btn-sm btn-outline-primary"
+                                        data-confirm="Make @info.EnglishName the default language? It becomes the source for automatic translations.">Make default</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <form method="post" asp-page-handler="AddLanguage" class="row g-2 align-items-end">
+        <div class="col-sm-8 col-md-6">
+            <label for="NewCulture" class="form-label">Add a language</label>
+            <select id="NewCulture" name="NewCulture" asp-items="Model.AvailableCultures" class="form-select">
+                <option value="">Choose&hellip;</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">Add</button>
+        </div>
+    </form>
+</div>
+
+<div class="admin-card">
+    <h2 class="h5">Domains</h2>
+    <p class="mb-1">This site is served on:</p>
+    <ul>
+        @foreach (var d in Model.Band.Domains)
+        {
+            <li><code>@d.HostName</code></li>
+        }
+    </ul>
+    <p class="text-secondary small mb-0">Domains are set up on the server, as they also need DNS changes.</p>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

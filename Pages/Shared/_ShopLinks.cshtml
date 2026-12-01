@@ -1,0 +1,19 @@
+@model IReadOnlyList<BobSite.Services.ShopLinkView>
+
+@if (Model.Count > 0)
+{
+    <div class="shop-links">
+        @foreach (var link in Model)
+        {
+            @* URLs are validated as https on save; target=_blank per spec, rel prevents tab-nabbing. *@
+            <a class="shop-link content-panel" href="@link.Url" target="_blank" rel="noopener noreferrer">
+                <span class="shop-link-label">@link.Label</span>
+                @if (link.Description.Length > 0)
+                {
+                    <span class="shop-link-desc">@link.Description</span>
+                }
+                <span class="shop-link-go" aria-hidden="true">&#8599;</span>
+            </a>
+        }
+    </div>
+}

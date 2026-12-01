@@ -1,0 +1,229 @@
+/* ==========================================================================
+   BobSite public site
+   Mobile-first. Phone layout: portrait background, slide-in menu, stacked content.
+   Desktop/tablet (>= 992px): landscape background, inline menu bar with dropdowns.
+   ========================================================================== */
+
+:root {
+    --site-overlay: linear-gradient(rgba(0, 0, 0, .62), rgba(0, 0, 0, .82));
+    --site-fallback: radial-gradient(ellipse at top, #2b2b33 0%, #0d0d10 70%);
+    --panel-bg: rgba(12, 12, 16, .62);
+    --panel-border: rgba(255, 255, 255, .08);
+    --accent: #e8b04a;
+    --text: #ecebe8;
+    --text-muted: #b5b2ab;
+}
+
+html { font-size: 16px; }
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    color: var(--text);
+    background: #0d0d10;
+}
+
+/* ---- Background --------------------------------------------------------
+   A fixed layer rather than background-attachment:fixed, which is broken on iOS.
+   --bg-landscape / --bg-portrait come from /band.css (per band). */
+.site-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-color: #0d0d10;
+    background-image: var(--site-overlay), var(--bg-portrait, var(--bg-landscape, var(--site-fallback)));
+    background-size: cover;
+    background-position: center;
+}
+
+@media (orientation: landscape) {
+    .site-bg {
+        background-image: var(--site-overlay), var(--bg-landscape, var(--bg-portrait, var(--site-fallback)));
+    }
+}
+
+/* ---- Header / menu ------------------------------------------------------ */
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    background: rgba(8, 8, 10, .72);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--panel-border);
+}
+
+.site-header .navbar { padding-block: .6rem; }
+
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text);
+    white-space: normal;
+}
+
+.navbar-brand:hover { color: var(--accent); }
+
+.site-menu .nav-link,
+.site-menu .dropdown-item {
+    color: var(--text);
+}
+
+.site-menu .nav-link:hover,
+.site-menu .nav-link.active,
+.site-menu .dropdown-item:hover {
+    color: var(--accent);
+}
+
+.site-menu .dropdown-item.active,
+.site-menu .dropdown-item:active {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.lang-select .lang-name { display: none; }
+
+/* Phone/small tablet: full-height slide-in panel with every page visible (no nested taps). */
+@media (max-width: 991.98px) {
+    .site-menu.offcanvas-lg {
+        --bs-offcanvas-width: min(85vw, 340px);
+        background: rgba(10, 10, 12, .97);
+    }
+
+    .site-menu .navbar-nav .nav-link {
+        font-size: 1.2rem;
+        padding-block: .7rem;
+        border-bottom: 1px solid var(--panel-border);
+    }
+
+    /* Groups (Live Shows, Shop) become a heading with their sub-pages listed beneath. */
+    .site-menu .nav-group > .dropdown-toggle {
+        pointer-events: none;
+        color: var(--text-muted);
+        font-size: .8rem !important;
+        text-transform: uppercase;
+        letter-spacing: .1em;
+        border-bottom: 0 !important;
+        padding-bottom: .2rem !important;
+    }
+
+    .site-menu .nav-group > .dropdown-toggle::after { display: none; }
+
+    .site-menu .nav-group > .dropdown-menu {
+        display: block;
+        position: static;
+        background: transparent;
+        border: 0;
+        padding: 0 0 .5rem;
+        margin: 0;
+        box-shadow: none;
+    }
+
+    .site-menu .nav-group .dropdown-item {
+        font-size: 1.15rem;
+        padding: .55rem 1rem;
+    }
+
+    .lang-select { margin-top: 1.5rem; }
+    .lang-select .lang-code { display: none; }
+    .lang-select .lang-name { display: inline; }
+    .lang-select .dropdown-menu .dropdown-item { font-size: 1rem; }
+}
+
+/* Desktop/tablet landscape: compact inline bar with dropdowns. */
+@media (min-width: 992px) {
+    .site-menu .nav-link { padding-inline: .85rem !important; }
+
+    .site-menu .dropdown-menu {
+        background: rgba(14, 14, 18, .96);
+        border: 1px solid var(--panel-border);
+    }
+
+    .lang-select { margin-left: .75rem; padding-left: .75rem; border-left: 1px solid var(--panel-border); }
+}
+
+/* ---- Content ------------------------------------------------------------ */
+.site-main {
+    flex: 1 0 auto;
+    padding-block: 1.5rem 3rem;
+    max-width: 960px;
+}
+
+@media (min-width: 992px) {
+    .site-main { padding-block: 3rem 4rem; }
+}
+
+.page-title {
+    font-weight: 700;
+    letter-spacing: .02em;
+    margin-bottom: 1.25rem;
+    font-size: clamp(1.8rem, 5vw, 2.8rem);
+}
+
+.content-panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: .6rem;
+    padding: 1.25rem;
+}
+
+@media (min-width: 992px) {
+    .content-panel { padding: 2rem; }
+}
+
+.page-body { line-height: 1.7; }
+.page-body img { max-width: 100%; height: auto; }
+.page-body a { color: var(--accent); }
+.page-body > :last-child { margin-bottom: 0; }
+
+.home-hero { text-align: center; padding-top: 8vh; }
+
+.home-title {
+    font-size: clamp(2.4rem, 10vw, 5.5rem);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 2rem;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, .6);
+}
+
+.home-hero .page-body { text-align: left; }
+
+/* ---- Shop links ---------------------------------------------------------- */
+.shop-links {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+    .shop-links { grid-template-columns: repeat(2, 1fr); }
+}
+
+.shop-link {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: .25rem 1rem;
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color .15s, transform .15s;
+}
+
+.shop-link:hover { border-color: var(--accent); color: var(--text); transform: translateY(-2px); }
+.shop-link-label { font-weight: 600; font-size: 1.1rem; }
+.shop-link-desc { grid-column: 1; color: var(--text-muted); font-size: .95rem; }
+.shop-link-go { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 1.4rem; color: var(--accent); }
+
+/* ---- Footer -------------------------------------------------------------- */
+.site-footer {
+    flex-shrink: 0;
+    padding: 1.25rem 0;
+    color: var(--text-muted);
+    font-size: .85rem;
+    background: rgba(8, 8, 10, .6);
+    border-top: 1px solid var(--panel-border);
+}
