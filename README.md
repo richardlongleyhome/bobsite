@@ -5,6 +5,8 @@ domain (e.g. `rumkicks.com`) and looks to visitors like an entirely separate sit
 
 ASP.NET Core Razor Pages (.NET 10), EF Core + SQL Server, ASP.NET Core Identity.
 
+Requirements and their status: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+
 ## Running locally
 
 ```
