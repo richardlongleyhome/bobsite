@@ -43,6 +43,7 @@
     <p class="text-secondary small">
         Content is written in the default language and translated into the others.
         Visitors see their browser's language if it's available, and can switch with the language menu.
+        <strong>Hide</strong> takes a language off the site but keeps its translations; <strong>Remove</strong> deletes them.
     </p>
     <table class="table">
         <tbody>
@@ -65,6 +66,10 @@
                             <form method="post" asp-page-handler="MakeDefault" asp-route-id="@lang.Id" class="d-inline">
                                 <button class="btn btn-sm btn-outline-primary"
                                         data-confirm="Make @info.EnglishName the default language? It becomes the source for automatic translations.">Make default</button>
+                            </form>
+                            <form method="post" asp-page-handler="RemoveLanguage" asp-route-id="@lang.Id" class="d-inline">
+                                <button class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Remove @info.EnglishName from the site and delete all its translations? This can't be undone. (Hide keeps them.)">Remove</button>
                             </form>
                         }
                     </td>

@@ -21,7 +21,8 @@ and opens the admin at `/admin`.
 tested later. It only works in the Development environment (the middleware refuses to run anywhere else); "Sign out"
 signs you straight back in. Set `"AutoLogin": false` to test real sign-in: the console then prints a one-time
 registration link while the band has no admin with a password. An older database with the Phase 1 "Demo Band"
-has that band renamed to Rumkicks, keeping its content.
+has that band renamed to Rumkicks, keeping its content. `DevSite:Languages` (English and Korean) only applies when
+the band is first created; after that, languages are managed in Admin → Settings.
 
 To view another band on localhost, add `?band={slug}` to any URL (Development only; remembered in a cookie).
 

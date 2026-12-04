@@ -59,7 +59,7 @@ that (e.g. a contact form) is added in later phases.
 | # | Requirement | Status | Notes |
 |---|---|---|---|
 | 4.1 | Site language selection | Done | Language menu in the header. Initial choice follows the visitor's browser language, then the band's default. The choice is remembered in a cookie. |
-| 4.2 | The site allows translations | Done | Each band chooses its languages (Admin → Settings). |
+| 4.2 | The site allows translations | Done | Each band chooses its languages in Admin → Settings: add any language, hide one (translations kept), remove one (translations deleted, with confirmation), or change the default (source) language. Page names (menu labels and headings) are translated like all other content. |
 | 4.3 | When page content is edited or added, a button performs automatic translation | Done | "Auto-translate to all languages", plus one button per language. Translates from the band's default language. Provider: Azure AI Translator (configurable). |
 | 4.4 | Manual edits to translations are possible | Done | Each language has its own editor. Hand-edited text is marked *edited*, machine text *auto*, and text whose source changed since is *outdated*. |
 | 4.5 | All translated text is stored in the database | Done | `PageContents` (one row per band, page and language) and `ShopLinkTranslations`. |
@@ -138,7 +138,7 @@ These weren't specified in the outline. Each can be revisited.
 - **Each admin user belongs to one band.** Managing two bands needs two accounts, with different email addresses.
 - **Bands and domains are created on the server** (`add-band` command), not in the admin, because domains also need DNS changes.
 - **Content is edited as HTML** in Phase 1. Replaced by the page editor (section 8).
-- **Development band and auto-login (temporary, December 2026):** in Development the site runs as the one band "Rumkicks" on localhost, with an admin account signed in automatically, so account security can be tested later. Development environment only; switched off with `DevSite:AutoLogin`.
+- **Development band and auto-login (temporary, December 2026):** in Development the site runs as the one band "Rumkicks" on localhost (English and Korean), with an admin account signed in automatically, so account security can be tested later. Development environment only; switched off with `DevSite:AutoLogin`.
 
 ## Candidate items for later phases
 

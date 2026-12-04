@@ -17,7 +17,7 @@ public sealed class DevSiteOptions
 
     public string BandName { get; set; } = "Rumkicks";
     public string BandSlug { get; set; } = "rumkicks";
-    public string[] Languages { get; set; } = ["en", "de", "fr"];
+    public string[] Languages { get; set; } = ["en", "ko"];
 
     /// <summary>Sign every request in as <see cref="AdminEmail"/> (created if missing, with no password).</summary>
     public bool AutoLogin { get; set; }

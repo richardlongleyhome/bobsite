@@ -114,6 +114,35 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
         return RedirectToPage();
     }
 
+    /// <summary>Takes a language off the site completely, deleting its translations (Hide keeps them).</summary>
+    public async Task<IActionResult> OnPostRemoveLanguageAsync(int id)
+    {
+        await LoadAsync();
+        var lang = Languages.FirstOrDefault(l => l.Id == id);
+        if (lang is null) return NotFound();
+        if (lang.Culture == Band.DefaultCulture)
+        {
+            StatusMessage = "Error: the default language can't be removed. Make another language the default first.";
+            return RedirectToPage();
+        }
+
+        // All band-scoped, so the global query filter limits these deletes to this band.
+        var culture = lang.Culture;
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            await db.PageContents.Where(c => c.Culture == culture).ExecuteDeleteAsync();
+            await db.PageEntryTexts.Where(t => t.Culture == culture).ExecuteDeleteAsync();
+            await db.ShopLinkTranslations.Where(t => t.Culture == culture).ExecuteDeleteAsync();
+            db.BandLanguages.Remove(lang);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        tenantStore.Invalidate();
+
+        StatusMessage = $"Removed {CultureInfo.GetCultureInfo(culture).EnglishName} and its translations.";
+        return RedirectToPage();
+    }
+
     public async Task<IActionResult> OnPostMakeDefaultAsync(int id)
     {
         await LoadAsync();
