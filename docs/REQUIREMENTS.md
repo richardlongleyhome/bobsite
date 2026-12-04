@@ -108,10 +108,10 @@ Added to the outline in December 2026 under the heading "Page Editor".
 | 8.9 | Text: choose the font, size and colour | Done | Applied to selected text, along with bold/italic/underline, alignment, lists and links. **Interpretation:** fonts are a fixed list of common system fonts (8) and sizes a fixed list (6, relative so they scale on phones); this list is also the security allow-list. |
 | 8.10 | Pictures can be resized if too large; the resized copy is stored on the site without changing the user's original | Done | Resizing happens in the browser before upload (default max 1600 px wide, presets and a slider). Pictures already in an entry can be resized again. Redrawing strips camera data such as GPS location. Animated GIFs kept at full size are uploaded unchanged. Optional description (alt text) and link per picture. |
 | 8.11 | The editor works on phones | Done | Stacked items, wrapping toolbar, full-screen resize dialog. |
-| 8.12 | Pages can sort entries by date (posted or expiry, ascending or descending), or manually | Done | Chosen per page (Admin → page → "Order entries by"). Defaults: News, posted date newest first; Live Shows, expiry date latest first (as the outline says); others manual. |
-| 8.13 | Dated entries have a posted date (default today) and an optional expiry date | Done | Shown in the editor when the page is sorted by date, and always for Live Shows. Expired entries are hidden. |
+| 8.12 | Pages can sort entries by date (posted or expiry, ascending or descending), or manually | Done | Chosen per page (Admin → page → "Order entries by"). Defaults: News, posted date newest first; others manual. Live Shows has fixed orders (8.15). |
+| 8.13 | Dated entries have a posted date (default today) and an optional expiry date | Done | Shown in the editor when the page is sorted by date. Expired entries are hidden. Gigs instead have a single required "Gig date". |
 | 8.14 | News: sorted by date added, newest first | Done | The posted date is shown on each entry. |
-| 8.15 | Live Shows: gigs appear under Upcoming or Past depending on whether they have expired | Done | An entry expiring today is still upcoming. Entries without an expiry date stay under Upcoming. |
+| 8.15 | Live Shows: gigs appear under Upcoming or Past depending on whether they have expired | Done | *Revised 4 Dec 2026:* one list of gigs, shown on one Live Shows page with an Upcoming / Past toggle (a single menu link). Upcoming: soonest first. Past: most recent first. A gig moves to Past automatically once its date has gone (a gig today is still upcoming). The gig date is required. The admin grid lists gigs the same way, in Upcoming and Past groups. |
 | 8.16 | History: ascending dates, or no dates and manual order | Done | Via the sort setting. |
 | 8.17 | Manual order: new entries go at the end; a grid of minimised entries allows moving and deleting | Done | The grid shows a thumbnail, the start of the text, dates and translation status. Move arrows appear in manual order; delete asks for confirmation. |
 
@@ -138,6 +138,7 @@ These weren't specified in the outline. Each can be revisited.
 - **Each admin user belongs to one band.** Managing two bands needs two accounts, with different email addresses.
 - **Bands and domains are created on the server** (`add-band` command), not in the admin, because domains also need DNS changes.
 - **Content is edited as HTML** in Phase 1. Replaced by the page editor (section 8).
+- **Development band and auto-login (temporary, December 2026):** in Development the site runs as the one band "Rumkicks" on localhost, with an admin account signed in automatically, so account security can be tested later. Development environment only; switched off with `DevSite:AutoLogin`.
 
 ## Candidate items for later phases
 

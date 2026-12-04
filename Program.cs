@@ -161,6 +161,11 @@ app.UseMiddleware<BandCultureMiddleware>();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+
+// Development only: sign in as the DevSite admin automatically (see appsettings.Development.json).
+if (app.Environment.IsDevelopment() && config.GetValue("DevSite:AutoLogin", false))
+    app.UseMiddleware<DevAutoLoginMiddleware>();
+
 app.UseAuthorization();
 
 app.MapStaticAssets();

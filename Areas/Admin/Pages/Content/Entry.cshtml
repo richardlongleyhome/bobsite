@@ -1,6 +1,5 @@
 @page
 @model EntryModel
-@using BobSite.Site
 @{
     ViewData["Title"] = (Model.IsNew ? "New entry" : "Edit entry") + " | " + Model.Definition.DefaultTitle;
 }
@@ -36,7 +35,24 @@
         <button type="submit" name="Command" value="save" class="btn btn-primary">Save</button>
     </div>
 
-    @if (Model.ShowDates)
+    @if (Model.IsGigList)
+    {
+        @* Gigs: the date decides Upcoming or Past. The posted date isn't used, so it's just carried along. *@
+        <div class="admin-card py-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-auto">
+                    <label for="expiry-date" class="form-label mb-1">Gig date</label>
+                    <input type="date" id="expiry-date" name="ExpiryDate" value="@Model.ExpiryDate?.ToString("yyyy-MM-dd")" class="form-control" required />
+                </div>
+                <div class="col-sm form-text">
+                    For a tour, use the date of the last night. The gig shows under Upcoming until this day is over,
+                    then moves to Past automatically.
+                </div>
+            </div>
+            <input type="hidden" name="PostedDate" value="@Model.PostedDate?.ToString("yyyy-MM-dd")" />
+        </div>
+    }
+    else if (Model.ShowDates)
     {
         <div class="admin-card py-3">
             <div class="row g-3 align-items-end">
@@ -51,16 +67,7 @@
                         <button type="button" class="btn btn-outline-secondary" data-clear="#expiry-date" title="Remove the expiry date">&times;</button>
                     </div>
                 </div>
-                <div class="col-sm form-text">
-                    @if (SiteMap.ShowingEntriesOf(Model.Key).Any())
-                    {
-                        <text>Set the expiry date to the date of the gig (or the end of the tour). Until then it shows under Upcoming, afterwards under Past.</text>
-                    }
-                    else
-                    {
-                        <text>After the expiry date the entry is hidden from visitors.</text>
-                    }
-                </div>
+                <div class="col-sm form-text">After the expiry date the entry is hidden from visitors.</div>
             </div>
         </div>
     }

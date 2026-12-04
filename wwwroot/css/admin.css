@@ -184,3 +184,6 @@ body { background: #f4f5f7; }
     .ee-actionbar h1 { width: 100%; }
     .ee-toolbar { top: 6.2rem; }
 }
+
+.entry-grid-heading { font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: #6c757d; margin-top: .75rem; }
+.entry-grid-heading:first-child { margin-top: 0; }

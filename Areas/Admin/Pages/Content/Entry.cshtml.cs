@@ -50,6 +50,9 @@ public class EntryModel(
     public PageDefinition Definition { get; private set; } = default!;
     public bool IsNew => Id is null or 0;
     public bool ShowDates { get; private set; }
+
+    /// <summary>Live Shows: entries are gigs, shown under Upcoming or Past by their date.</summary>
+    public bool IsGigList => EntryAdminService.IsGigList(Definition);
     public EntrySortMode SortMode { get; private set; }
     public string SourceCulture => tenant.Current.DefaultCulture;
     public bool CanTranslate => translator.IsConfigured;

@@ -41,12 +41,13 @@
         @if (Model.ShownOn.Count > 0)
         {
             <p class="text-secondary small">
-                Each entry's <strong>expiry date</strong> (e.g. the date of the gig, or the last night of a tour) decides where it appears:
-                @string.Join(" until then, ", Model.ShownOn.Select(p => p.DefaultTitle)) afterwards.
-                Entries with no expiry date stay under @Model.ShownOn[0].DefaultTitle.
+                Each gig's <strong>date</strong> (or the last date of a tour) decides where visitors see it:
+                under @Model.ShownOn[0].DefaultTitle until the day has passed (soonest first), then automatically under
+                @Model.ShownOn[^1].DefaultTitle (most recent first). On the site the two are a toggle on one Live Shows page.
             </p>
         }
-
+        else
+        {
         <form method="post" asp-page-handler="Sort" asp-route-key="@Model.Key" class="row g-2 align-items-center mb-3">
             <div class="col-auto"><label for="sort-mode" class="col-form-label">Order entries by</label></div>
             <div class="col-auto">
@@ -60,10 +61,10 @@
             <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></div>
             <div class="col-12 form-text mt-0">
                 @(manual ? "New entries are added at the end. Use the arrows to change the order."
-                  : Model.ShownOn.Count > 0 ? $"Expired entries move to {Model.ShownOn.Last().DefaultTitle}."
                   : "Each entry has a posted date and an optional expiry date. Expired entries are hidden from visitors.")
             </div>
         </form>
+        }
 
         @if (Model.Entries.Count == 0)
         {
@@ -75,6 +76,10 @@
                 @for (var i = 0; i < Model.Entries.Count; i++)
                 {
                     var entry = Model.Entries[i];
+                    if (entry.Group is not null && (i == 0 || Model.Entries[i - 1].Group != entry.Group))
+                    {
+                        <li class="entry-grid-heading">@entry.Group</li>
+                    }
                     <li class="entry-card @(entry.IsExpired ? "is-expired" : "")">
                         <a class="entry-card-thumb" asp-page="/Content/Entry" asp-route-key="@Model.Key" asp-route-id="@entry.Id" aria-label="Edit entry">
                             @if (entry.ThumbnailUrl is not null)
@@ -92,7 +97,11 @@
                             </a>
                             <div class="entry-card-meta small text-secondary">
                                 @entry.RowCount row@(entry.RowCount == 1 ? "" : "s")@(entry.PictureCount > 0 ? $", {entry.PictureCount} picture" + (entry.PictureCount == 1 ? "" : "s") : "")
-                                @if (usesDates)
+                                @if (Model.ShownOn.Count > 0 && entry.ExpiryDate is { } gigDate)
+                                {
+                                    <span>&middot; Gig date @gigDate.ToString("ddd d MMM yyyy")</span>
+                                }
+                                else if (usesDates)
                                 {
                                     <span>&middot; Posted @entry.PostedDate.ToString("d MMM yyyy")</span>
                                     @if (entry.ExpiryDate is { } expiry)

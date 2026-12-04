@@ -13,14 +13,15 @@ Requirements and their status: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 dotnet run --launch-profile https
 ```
 
-On first run in Development the app creates the database, seeds a **Demo Band** on `localhost`
-(languages en/de/fr), and prints a one-time admin registration link to the console:
+On first run in Development the app creates the database and the **Rumkicks** band on `localhost` (languages en/de/fr),
+and opens the admin at `/admin`.
 
-```
-No admin user yet for the demo band. Register at: /admin/account/register?code=...
-```
-
-Open that path on the site to create your admin account. Admin is at `/admin`.
+**Development auto-login (temporary):** `DevSite` in `appsettings.Development.json` creates an admin account
+(`richard@rumkicks.local`, no password) and signs every request on localhost in as it, so account security can be
+tested later. It only works in the Development environment (the middleware refuses to run anywhere else); "Sign out"
+signs you straight back in. Set `"AutoLogin": false` to test real sign-in: the console then prints a one-time
+registration link while the band has no admin with a password. An older database with the Phase 1 "Demo Band"
+has that band renamed to Rumkicks, keeping its content.
 
 To view another band on localhost, add `?band={slug}` to any URL (Development only; remembered in a cookie).
 
@@ -67,9 +68,11 @@ On phones the items in a row stack.
 - **Translation**: the layout is shared by all languages; only text is translated (per item). *Save & auto-translate* translates
   every language; each language tab also has its own button.
 - **Order**: per page, either manual (new entries at the end; arrows in the entries grid) or by posted/expiry date.
-  Defaults: News newest first; Live Shows by expiry date, latest first; everything else manual.
-- **Expiry**: an expired entry is hidden. Gigs are entered once under **Live Shows**; the expiry date (gig date, or the last
-  night of a tour) decides whether they show under Upcoming or Past. Entries with no expiry date never expire.
+  Defaults: News newest first; everything else manual.
+- **Expiry**: an expired entry is hidden.
+- **Gigs** are entered once under **Live Shows**, each with a required gig date (for a tour, the last night). On the site,
+  Live Shows is one menu link to a page with an **Upcoming / Past** toggle: Upcoming lists gigs soonest first; once a gig's
+  day is over it moves to Past automatically, most recent first. These orders are fixed.
 
 
 ## Translation

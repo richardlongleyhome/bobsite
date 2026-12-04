@@ -21,7 +21,8 @@ public sealed record ItemView(ItemType Type, string Html, string? ImageUrl, int?
 /// <param name="ShowPostedDate">Whether each entry shows its posted date (pages sorted by posted date, such as News).</param>
 public sealed record EntryListView(IReadOnlyList<EntryView> Entries, bool ShowPostedDate);
 
-public sealed record MenuItem(string Key, string Title, string RazorPage, IReadOnlyList<MenuItem> Children);
+/// <param name="ChildrenAsToggle">Show as one menu link; the children are a toggle on the page itself (Live Shows).</param>
+public sealed record MenuItem(string Key, string Title, string RazorPage, IReadOnlyList<MenuItem> Children, bool ChildrenAsToggle = false);
 
 public sealed record ShopLinkView(int Id, string Label, string Description, string Url);
 
@@ -73,7 +74,11 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
         if (page.EntryListKey is not { } listKey) return new EntryListView([], false);
 
         var pages = await GetPagesAsync();
-        var sort = (pages.TryGetValue(listKey, out var settings) ? settings.EntrySort : null) ?? SiteMap.Get(listKey).DefaultSort;
+        // A view of another page's entries (Upcoming/Past) has its own fixed order; otherwise the band's choice.
+        var listDef = SiteMap.Get(listKey);
+        var sort = page.EntriesFrom is not null || listDef.FixedSort
+            ? page.DefaultSort
+            : (pages.TryGetValue(listKey, out var settings) ? settings.EntrySort : null) ?? listDef.DefaultSort;
 
         var culture = CurrentCulture;
         var fallback = tenant.Current.DefaultCulture;
@@ -147,7 +152,7 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             // A group with nothing switched on underneath it is hidden.
             if (def.IsGroup && children.Count == 0) continue;
 
-            menu.Add(new MenuItem(def.Key, Title(def), def.RazorPage, children));
+            menu.Add(new MenuItem(def.Key, Title(def), def.RazorPage, children, def.ChildrenAsToggle));
         }
         return menu;
     }

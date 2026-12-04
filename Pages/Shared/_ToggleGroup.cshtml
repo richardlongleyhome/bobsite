@@ -1,0 +1,21 @@
+@using BobSite.Services
+@model BobSite.Pages.BandPageModel
+@inject SiteContentService SiteContent
+@{
+    // Sub-pages of a toggle group (Live Shows: Upcoming / Past) share one heading and switch with a toggle.
+    var key = Model.PageKey;
+    var menu = await SiteContent.GetMenuAsync();
+    var group = menu.FirstOrDefault(m => m.ChildrenAsToggle && m.Children.Any(c => c.Key == key));
+}
+<h1 class="page-title">@(group?.Title ?? Model.PageText.Title)</h1>
+@if (group is { Children.Count: > 1 })
+{
+    <nav class="page-toggle" aria-label="@group.Title">
+        @foreach (var child in group.Children)
+        {
+            var current = child.Key == key;
+            <a class="page-toggle-link @(current ? "active" : "")" asp-page="@child.RazorPage" aria-current="@(current ? "page" : null)">@child.Title</a>
+        }
+    </nav>
+}
+<partial name="_Entries" model="Model.Entries" />

@@ -29,6 +29,8 @@ public static class PageKeys
 /// <param name="DefaultSort">How entries are ordered until the band chooses otherwise.</param>
 /// <param name="EntriesFrom">Shows another page's entries instead of its own (Live › Upcoming/Past).</param>
 /// <param name="ShowsExpired">Shows only expired entries (Past shows), rather than only current ones.</param>
+/// <param name="FixedSort">The order can't be changed in the admin (gigs: each view below has its own fixed order).</param>
+/// <param name="ChildrenAsToggle">In the menu the group is one link; its sub-pages are a toggle at the top of the page.</param>
 public sealed record PageDefinition(
     string Key,
     string? ParentKey,
@@ -40,7 +42,9 @@ public sealed record PageDefinition(
     bool HasEntries = false,
     EntrySortMode DefaultSort = EntrySortMode.Manual,
     string? EntriesFrom = null,
-    bool ShowsExpired = false)
+    bool ShowsExpired = false,
+    bool FixedSort = false,
+    bool ChildrenAsToggle = false)
 {
     /// <summary>The page whose entries this page displays, or null if it shows none.</summary>
     public string? EntryListKey => HasEntries ? Key : EntriesFrom;
@@ -57,10 +61,11 @@ public static class SiteMap
     [
         new(PageKeys.Home,         null,          "/Index",         "Home",         0, CanDisable: false, HasEntries: true),
         new(PageKeys.News,         null,          "/News",          "News",         5, HasEntries: true, DefaultSort: EntrySortMode.PostedNewestFirst),
-        // Gigs are edited once, on the Live Shows group, and appear under Upcoming or Past depending on their expiry date.
-        new(PageKeys.Live,         null,          "/Live/Index",    "Live Shows",   10, IsGroup: true, HasEntries: true, DefaultSort: EntrySortMode.ExpiryLatestFirst),
-        new(PageKeys.LiveUpcoming, PageKeys.Live, "/Live/Upcoming", "Upcoming",     11, EntriesFrom: PageKeys.Live),
-        new(PageKeys.LivePast,     PageKeys.Live, "/Live/Past",     "Past",         12, EntriesFrom: PageKeys.Live, ShowsExpired: true),
+        // Gigs are edited once, on the Live Shows group. Each gig's expiry date (the gig date, or the end of a tour)
+        // puts it under Upcoming (soonest first) or, once it has passed, under Past (most recent first).
+        new(PageKeys.Live,         null,          "/Live/Index",    "Live Shows",   10, IsGroup: true, HasEntries: true, DefaultSort: EntrySortMode.ExpiryEarliestFirst, FixedSort: true, ChildrenAsToggle: true),
+        new(PageKeys.LiveUpcoming, PageKeys.Live, "/Live/Upcoming", "Upcoming",     11, EntriesFrom: PageKeys.Live, DefaultSort: EntrySortMode.ExpiryEarliestFirst),
+        new(PageKeys.LivePast,     PageKeys.Live, "/Live/Past",     "Past",         12, EntriesFrom: PageKeys.Live, DefaultSort: EntrySortMode.ExpiryLatestFirst, ShowsExpired: true),
         new(PageKeys.Music,        null,          "/Music",         "Music",        20, HasEntries: true),
         new(PageKeys.History,      null,          "/History",       "History",      30, HasEntries: true),
         new(PageKeys.Gallery,      null,          "/Gallery",       "Gallery",      40, HasEntries: true),

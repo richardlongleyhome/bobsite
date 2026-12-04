@@ -28,6 +28,7 @@ public sealed class EntryAdminService(
 {
     public async Task<EntrySortMode> GetSortModeAsync(PageDefinition page)
     {
+        if (page.FixedSort) return page.DefaultSort;
         var settings = await db.SitePages.AsNoTracking().FirstOrDefaultAsync(p => p.PageKey == page.Key);
         return settings?.EntrySort ?? page.DefaultSort;
     }
@@ -35,6 +36,7 @@ public sealed class EntryAdminService(
     public async Task SetSortModeAsync(PageDefinition page, EntrySortMode mode)
     {
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        if (page.FixedSort) throw new InvalidOperationException("This page's order is fixed.");
         var settings = await db.SitePages.FirstOrDefaultAsync(p => p.PageKey == page.Key)
                        ?? throw new InvalidOperationException("Page settings are missing.");
 
@@ -50,6 +52,9 @@ public sealed class EntryAdminService(
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Entries shown by other pages according to their date: Live Shows → Upcoming/Past.</summary>
+    public static bool IsGigList(PageDefinition page) => SiteMap.ShowingEntriesOf(page.Key).Any();
+
     public Task<PageEntry?> FindAsync(string pageKey, int id) =>
         db.PageEntries.Include(e => e.Texts).FirstOrDefaultAsync(e => e.Id == id && e.PageKey == pageKey);
 
@@ -61,8 +66,15 @@ public sealed class EntryAdminService(
         var known = (await db.MediaFiles.Where(m => referenced.Contains(m.FileName)).Select(m => m.FileName).ToListAsync()).ToHashSet();
 
         if (EntryJson.Validate(layout, known.Contains) is { } error) return (null, error);
-        if (input.ExpiryDate is { } exp && input.PostedDate is { } posted && exp < posted)
+        if (IsGigList(page))
+        {
+            // A gig's date decides whether it is Upcoming or Past, so it must have one. (Past gigs can be entered too.)
+            if (input.ExpiryDate is null) return (null, "Enter the date of the gig (or the last date of the tour).");
+        }
+        else if (input.ExpiryDate is { } exp && input.PostedDate is { } posted && exp < posted)
+        {
             return (null, "The expiry date is before the posted date.");
+        }
 
         var now = DateTime.UtcNow;
         if (entry is null)

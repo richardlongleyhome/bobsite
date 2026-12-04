@@ -268,3 +268,25 @@ body {
     background: rgba(8, 8, 10, .6);
     border-top: 1px solid var(--panel-border);
 }
+
+/* ---- Toggle between sub-pages (Live Shows: Upcoming / Past) -------------- */
+.page-toggle {
+    display: inline-flex;
+    margin: -.25rem 0 1.5rem;
+    padding: .25rem;
+    border-radius: 999px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+}
+
+.page-toggle-link {
+    padding: .45rem 1.25rem;
+    border-radius: 999px;
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+    letter-spacing: .02em;
+}
+
+.page-toggle-link:hover { color: var(--accent); }
+.page-toggle-link.active { background: var(--accent); color: #111; }

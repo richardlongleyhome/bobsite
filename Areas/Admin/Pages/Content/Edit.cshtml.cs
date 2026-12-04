@@ -67,7 +67,8 @@ public class EditModel(
     /// <param name="Snippet">The start of the entry's text, enough to tell entries apart.</param>
     public record EntrySummary(
         int Id, string? ThumbnailUrl, string Snippet, int RowCount, int PictureCount,
-        DateOnly PostedDate, DateOnly? ExpiryDate, bool IsExpired, IReadOnlyDictionary<string, TranslationState> Languages);
+        DateOnly PostedDate, DateOnly? ExpiryDate, bool IsExpired, IReadOnlyDictionary<string, TranslationState> Languages,
+        string? Group = null);
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -112,7 +113,7 @@ public class EditModel(
 
     public async Task<IActionResult> OnPostSortAsync(EntrySortMode mode)
     {
-        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || !Enum.IsDefined(mode)) return NotFound();
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || def.FixedSort || !Enum.IsDefined(mode)) return NotFound();
         await entryAdmin.SetSortModeAsync(def, mode);
         StatusMessage = $"Entries are now sorted by {mode.Describe().ToLowerInvariant()}.";
         return RedirectToPage(new { Key });
@@ -164,7 +165,13 @@ public class EditModel(
             var entries = await db.PageEntries.AsNoTracking().Include(e => e.Texts).Where(e => e.PageKey == Key).ToListAsync();
             var today = EntrySorting.Today;
 
-            foreach (var e in EntrySorting.Sort(entries, SortMode))
+            // Gigs: listed as visitors see them, Upcoming (soonest first) then Past (most recent first).
+            var ordered = ShownOn.Count > 0
+                ? ShownOn.SelectMany(view => EntrySorting.Sort(entries.Where(e => e.IsExpired(today) == view.ShowsExpired), view.DefaultSort)
+                    .Select(e => (Entry: e, Group: (string?)view.DefaultTitle)))
+                : EntrySorting.Sort(entries, SortMode).Select(e => (Entry: e, Group: (string?)null));
+
+            foreach (var (e, group) in ordered)
             {
                 var layout = EntryJson.DeserializeLayout(e.LayoutJson);
                 var texts = EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == SourceCulture)?.ContentJson);
@@ -181,7 +188,8 @@ public class EditModel(
                     e.PostedDate,
                     e.ExpiryDate,
                     e.IsExpired(today),
-                    EntryStatus.Languages(e, Cultures, SourceCulture)));
+                    EntryStatus.Languages(e, Cultures, SourceCulture),
+                    group));
             }
         }
 

@@ -48,7 +48,7 @@
                             @foreach (var item in menu)
                             {
                                 var active = item.Key == currentKey || item.Children.Any(c => c.Key == currentKey);
-                                if (item.Children.Count > 0)
+                                if (item.Children.Count > 0 && !item.ChildrenAsToggle)
                                 {
                                     <li class="nav-item dropdown nav-group">
                                         <a class="nav-link dropdown-toggle @(active ? "active" : "")" href="#" role="button"
