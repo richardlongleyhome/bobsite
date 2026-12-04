@@ -3,11 +3,7 @@
 
 <section class="home-hero">
     <h1 class="home-title">@Model.PageText.Title</h1>
-    @if (Model.PageText.BodyHtml.Length > 0)
-    {
-        <div class="content-panel page-body">
-            @* Sanitised on save by ContentSanitizer. *@
-            @Html.Raw(Model.PageText.BodyHtml)
-        </div>
-    }
+    <div class="home-entries">
+        <partial name="_Entries" model="Model.Entries" />
+    </div>
 </section>

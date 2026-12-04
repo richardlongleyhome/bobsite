@@ -1,4 +1,5 @@
 using BobSite.Services;
+using BobSite.Site;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -17,12 +18,16 @@ public abstract class BandPageModel(SiteContentService siteContent) : PageModel
 
     public PageView PageText { get; private set; } = default!;
 
+    /// <summary>The page's entries (built with the admin page editor), sorted and filtered for display.</summary>
+    public EntryListView Entries { get; private set; } = new([], false);
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (!await SiteContent.IsEnabledAsync(PageKey))
             return NotFound();
 
         PageText = await SiteContent.GetPageAsync(PageKey);
+        Entries = await SiteContent.GetEntriesAsync(SiteMap.Get(PageKey));
         ViewData["Title"] = PageText.Title;
         ViewData["PageKey"] = PageKey;
 

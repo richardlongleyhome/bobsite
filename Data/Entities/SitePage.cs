@@ -13,11 +13,15 @@ public class SitePage : IBandScoped
 
     public bool IsEnabled { get; set; } = true;
     public int SortOrder { get; set; }
+
+    /// <summary>How the page's entries are ordered. Null means the page's default from the site map.</summary>
+    public EntrySortMode? EntrySort { get; set; }
 }
 
 /// <summary>
-/// The text of a page in one language. One row per band + page + culture.
+/// The title (heading and menu label) of a page in one language. One row per band + page + culture.
 /// The row in the band's default culture is the source for translations.
+/// The body of a page is made of <see cref="PageEntry"/> rows.
 /// </summary>
 public class PageContent : IBandScoped
 {
@@ -33,9 +37,6 @@ public class PageContent : IBandScoped
     /// <summary>Page heading, also used as the menu label.</summary>
     [MaxLength(200)]
     public string Title { get; set; } = "";
-
-    /// <summary>Sanitised HTML.</summary>
-    public string BodyHtml { get; set; } = "";
 
     /// <summary>True when produced by automatic translation and not since edited by hand.</summary>
     public bool IsMachineTranslated { get; set; }

@@ -1,6 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using BobSite.Data;
+using BobSite.Data.Entities;
 using BobSite.Services;
+using BobSite.Services.Entries;
+using BobSite.Services.Media;
 using BobSite.Services.Translation;
 using BobSite.Site;
 using BobSite.Tenancy;
@@ -11,48 +14,60 @@ using Microsoft.EntityFrameworkCore;
 namespace BobSite.Areas.Admin.Pages.Content;
 
 /// <summary>
-/// Edits the title and body of one page in every language. The default language is the
-/// source; other languages can be auto-translated from it and then corrected by hand.
+/// One page in the admin: its title in every language, how its entries are sorted, and
+/// a grid of its entries (minimised view) to open, reorder or delete them.
 /// </summary>
 public class EditModel(
     AppDbContext db,
     ITenantContext tenant,
     ContentAdminService contentAdmin,
+    EntryAdminService entryAdmin,
     ITranslationService translator,
     ILogger<EditModel> logger) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public string Key { get; set; } = "";
 
-    /// <summary>Which language tab to show.</summary>
+    /// <summary>Which language tab of the title to show.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Lang { get; set; }
 
     [BindProperty]
-    public EditorInput Input { get; set; } = new();
+    public TitleInput Input { get; set; } = new();
 
     public PageDefinition Definition { get; private set; } = default!;
     public List<LanguageEditor> Editors { get; } = [];
     public string SourceCulture => tenant.Current.DefaultCulture;
+    public IReadOnlyList<string> Cultures => tenant.Current.Cultures;
     public bool CanTranslate => translator.IsConfigured;
-    public string TranslatorName => translator.ProviderName;
+
+    public EntrySortMode SortMode { get; private set; }
+    public List<EntrySummary> Entries { get; } = [];
+
+    /// <summary>For Upcoming/Past: the page whose entries are shown here.</summary>
+    public PageDefinition? EntriesFrom { get; private set; }
+
+    /// <summary>Pages that show this page's entries (Live → Upcoming, Past).</summary>
+    public List<PageDefinition> ShownOn { get; } = [];
 
     [TempData]
     public string? StatusMessage { get; set; }
 
-    public class EditorInput
+    public class TitleInput
     {
         [Required, StringLength(20)]
         public string Culture { get; set; } = "";
 
         [StringLength(ContentAdminService.TitleMaxLength)]
         public string? Title { get; set; }
-
-        [StringLength(200_000)]
-        public string? BodyHtml { get; set; }
     }
 
-    public record LanguageEditor(string Culture, string Title, string BodyHtml, bool Exists, bool IsMachineTranslated, bool IsOutdated, DateTime? UpdatedUtc);
+    public record LanguageEditor(string Culture, string Title, bool Exists, bool IsMachineTranslated, bool IsOutdated, DateTime? UpdatedUtc);
+
+    /// <param name="Snippet">The start of the entry's text, enough to tell entries apart.</param>
+    public record EntrySummary(
+        int Id, string? ThumbnailUrl, string Snippet, int RowCount, int PictureCount,
+        DateOnly PostedDate, DateOnly? ExpiryDate, bool IsExpired, IReadOnlyDictionary<string, TranslationState> Languages);
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -62,7 +77,7 @@ public class EditModel(
 
     public async Task<IActionResult> OnPostSaveAsync()
     {
-        if (!SiteMap.TryGet(Key, out _) || !tenant.Current.Cultures.Contains(Input.Culture)) return NotFound();
+        if (!SiteMap.TryGet(Key, out _) || !Cultures.Contains(Input.Culture)) return NotFound();
 
         if (!ModelState.IsValid)
         {
@@ -71,8 +86,8 @@ public class EditModel(
             return Page();
         }
 
-        await contentAdmin.SavePageContentAsync(Key, Input.Culture, Input.Title, Input.BodyHtml);
-        StatusMessage = $"Saved {Input.Culture.ToUpperInvariant()}.";
+        await contentAdmin.SavePageTitleAsync(Key, Input.Culture, Input.Title);
+        StatusMessage = $"Saved {Input.Culture.ToUpperInvariant()} title.";
         return RedirectToPage(new { Key, Lang = Input.Culture });
     }
 
@@ -83,8 +98,8 @@ public class EditModel(
 
         try
         {
-            var count = await contentAdmin.TranslatePageAsync(Key, string.IsNullOrEmpty(target) ? null : [target], HttpContext.RequestAborted);
-            StatusMessage = count == 0 ? "Nothing to translate." : $"Translated into {count} language(s). Review and edit as needed.";
+            var count = await contentAdmin.TranslatePageTitleAsync(Key, string.IsNullOrEmpty(target) ? null : [target], HttpContext.RequestAborted);
+            StatusMessage = count == 0 ? "Nothing to translate." : $"Title translated into {count} language(s). Review and edit as needed.";
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
         {
@@ -93,6 +108,28 @@ public class EditModel(
         }
 
         return RedirectToPage(new { Key, Lang = string.IsNullOrEmpty(target) ? null : target });
+    }
+
+    public async Task<IActionResult> OnPostSortAsync(EntrySortMode mode)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || !Enum.IsDefined(mode)) return NotFound();
+        await entryAdmin.SetSortModeAsync(def, mode);
+        StatusMessage = $"Entries are now sorted by {mode.Describe().ToLowerInvariant()}.";
+        return RedirectToPage(new { Key });
+    }
+
+    public async Task<IActionResult> OnPostMoveAsync(int id, int direction)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        await entryAdmin.MoveAsync(Key, id, direction);
+        return RedirectToPage(new { Key });
+    }
+
+    public async Task<IActionResult> OnPostDeleteAsync(int id)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        StatusMessage = await entryAdmin.DeleteAsync(Key, id) ? "Entry deleted." : "Error: that entry no longer exists.";
+        return RedirectToPage(new { Key });
     }
 
     private async Task<bool> LoadAsync()
@@ -104,20 +141,50 @@ public class EditModel(
         var rows = await db.PageContents.AsNoTracking().Where(c => c.PageKey == Key).ToDictionaryAsync(c => c.Culture);
         rows.TryGetValue(SourceCulture, out var source);
 
-        foreach (var culture in tenant.Current.Cultures)
+        foreach (var culture in Cultures)
         {
             rows.TryGetValue(culture, out var row);
             Editors.Add(new LanguageEditor(
                 culture,
                 row?.Title ?? "",
-                row?.BodyHtml ?? "",
                 row is not null,
                 row?.IsMachineTranslated ?? false,
                 culture != SourceCulture && row is not null && source is not null && row.UpdatedUtc < source.UpdatedUtc,
                 row?.UpdatedUtc));
         }
 
-        if (Lang is null || !tenant.Current.Cultures.Contains(Lang)) Lang = SourceCulture;
+        if (Lang is null || !Cultures.Contains(Lang)) Lang = SourceCulture;
+
+        if (def.EntriesFrom is not null) EntriesFrom = SiteMap.Get(def.EntriesFrom);
+        ShownOn.AddRange(SiteMap.ShowingEntriesOf(Key));
+
+        if (def.HasEntries)
+        {
+            SortMode = await entryAdmin.GetSortModeAsync(def);
+            var entries = await db.PageEntries.AsNoTracking().Include(e => e.Texts).Where(e => e.PageKey == Key).ToListAsync();
+            var today = EntrySorting.Today;
+
+            foreach (var e in EntrySorting.Sort(entries, SortMode))
+            {
+                var layout = EntryJson.DeserializeLayout(e.LayoutJson);
+                var texts = EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == SourceCulture)?.ContentJson);
+                var snippet = string.Join(" ", layout.TextItemIds.Select(id => ContentSanitizer.ToPlainText(texts.GetValueOrDefault(id, ""), 200)))
+                    .Trim();
+                var firstImage = layout.Items.FirstOrDefault(i => i.Type == ItemType.Image)?.Image;
+
+                Entries.Add(new EntrySummary(
+                    e.Id,
+                    firstImage is null ? null : MediaService.UrlFor(firstImage),
+                    snippet.Length > 160 ? snippet[..160] + "…" : snippet,
+                    layout.Rows.Count,
+                    layout.Items.Count(i => i.Type == ItemType.Image),
+                    e.PostedDate,
+                    e.ExpiryDate,
+                    e.IsExpired(today),
+                    EntryStatus.Languages(e, Cultures, SourceCulture)));
+            }
+        }
+
         return true;
     }
 }

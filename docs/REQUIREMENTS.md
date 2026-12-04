@@ -34,17 +34,19 @@ The site has several pages, selected from a menu:
 
 | Page | Sub-pages | Status |
 |---|---|---|
-| Home | | Framework done |
-| Live shows | Upcoming, Past | Framework done |
-| Music | | Framework done |
-| History | | Framework done |
-| Gallery | | Framework done |
-| Shop | Music, Merch | Done (see 3.2) |
-| Social Media | | Framework done |
-| Contact | | Framework done |
+| Home | | Page editor done |
+| News *(added with the page editor)* | | Page editor done |
+| Live shows | Upcoming, Past | Page editor done (gigs split by expiry date) |
+| Music | | Page editor done |
+| History | | Page editor done |
+| Gallery | | Page editor done |
+| Shop | Music, Merch | Done (see 3.2); intro text uses the page editor |
+| Social Media | | Page editor done |
+| Contact | | Page editor done |
 
-"Framework done" means: the page exists, appears in the menu, can be switched on or off, and has editable
-translatable content (title plus body). The page-specific functionality is added in later phases.
+"Page editor done" means: the page exists, appears in the menu, can be switched on or off, has a translatable
+title, and its body is built from entries with the page editor (section 8). Page-specific functionality beyond
+that (e.g. a contact form) is added in later phases.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
@@ -85,9 +87,45 @@ translatable content (title plus body). The page-specific functionality is added
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 7.1 | Phased build | In progress | **Phase 1 (basic framework, everything above): done, December 2026.** |
+| 7.1 | Phased build | In progress | **Phase 1 (basic framework): done, 1 December 2026.** **Page editor (section 8): done, 4 December 2026.** |
 | 7.2 | Page functionality added in later phases | Planned | |
 | 7.3 | Background images supplied later by the owner | Pending | |
+
+## 8. Page editor
+
+Added to the outline in December 2026 under the heading "Page Editor".
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 8.1 | All pages are built with the same editor | Done | Every page except menu groups (Shop) and the Upcoming/Past views. Gigs are edited once, under Live Shows. |
+| 8.2 | A page is a series of entries; an entry is a table of information (text, pictures, links...) | Done | Stored as `PageEntries` (layout as JSON) and `PageEntryTexts` (text per language). |
+| 8.3 | An entry has one or more rows | Done | Up to 50 rows. |
+| 8.4 | A row has 1, 2 or 3 items | Done | Items are text or a picture; an item can also be left empty. |
+| 8.5 | Two-item rows: equal halves, 1/3 + 2/3, or 2/3 + 1/3 | Done | Five row formats in all. On phones a row's items stack. |
+| 8.6 | A new entry starts as one row with a single item | Done | The item offers "Text" or "Picture". |
+| 8.7 | A selected row has a (preferably graphical) choice of the five formats | Done | Click a row to select it; the format menu shows a diagram of each layout. Shrinking a row asks before removing items that have content. |
+| 8.8 | Add, remove (with confirmation), move up and move down a row | Done | |
+| 8.9 | Text: choose the font, size and colour | Done | Applied to selected text, along with bold/italic/underline, alignment, lists and links. **Interpretation:** fonts are a fixed list of common system fonts (8) and sizes a fixed list (6, relative so they scale on phones); this list is also the security allow-list. |
+| 8.10 | Pictures can be resized if too large; the resized copy is stored on the site without changing the user's original | Done | Resizing happens in the browser before upload (default max 1600 px wide, presets and a slider). Pictures already in an entry can be resized again. Redrawing strips camera data such as GPS location. Animated GIFs kept at full size are uploaded unchanged. Optional description (alt text) and link per picture. |
+| 8.11 | The editor works on phones | Done | Stacked items, wrapping toolbar, full-screen resize dialog. |
+| 8.12 | Pages can sort entries by date (posted or expiry, ascending or descending), or manually | Done | Chosen per page (Admin → page → "Order entries by"). Defaults: News, posted date newest first; Live Shows, expiry date latest first (as the outline says); others manual. |
+| 8.13 | Dated entries have a posted date (default today) and an optional expiry date | Done | Shown in the editor when the page is sorted by date, and always for Live Shows. Expired entries are hidden. |
+| 8.14 | News: sorted by date added, newest first | Done | The posted date is shown on each entry. |
+| 8.15 | Live Shows: gigs appear under Upcoming or Past depending on whether they have expired | Done | An entry expiring today is still upcoming. Entries without an expiry date stay under Upcoming. |
+| 8.16 | History: ascending dates, or no dates and manual order | Done | Via the sort setting. |
+| 8.17 | Manual order: new entries go at the end; a grid of minimised entries allows moving and deleting | Done | The grid shows a thumbnail, the start of the text, dates and translation status. Move arrows appear in manual order; delete asks for confirmation. |
+
+**Translation of entries:** rows and pictures are shared by all languages; only text is translated, item by item.
+Visitors see each text item in their language, falling back to the default language for items not yet translated.
+Status per entry and language: source / edited / auto / outdated / missing.
+
+**Security:** entry text is sanitised on save (including machine translations). Inline styles are limited to colour,
+the listed fonts and sizes, and alignment; the Content-Security-Policy allows inline style attributes for this, while
+still blocking inline scripts and `<style>` elements. Uploads are checked by content (JPEG, PNG, WebP, GIF only, 15 MB max),
+given random names, stored outside the web root, and only served on the owning band's domain.
+
+**Existing content:** the Phase 1 body text of each page was moved into a first entry by the database migration
+(the "Content coming soon." placeholder was dropped).
 
 ---
 
@@ -99,12 +137,14 @@ These weren't specified in the outline. Each can be revisited.
 - **Translation provider:** Azure AI Translator (free tier: 2 million characters a month), behind an interface so it can be swapped (e.g. DeepL).
 - **Each admin user belongs to one band.** Managing two bands needs two accounts, with different email addresses.
 - **Bands and domains are created on the server** (`add-band` command), not in the admin, because domains also need DNS changes.
-- **Content is edited as HTML** in Phase 1. A WYSIWYG editor is planned.
+- **Content is edited as HTML** in Phase 1. Replaced by the page editor (section 8).
 
 ## Candidate items for later phases
 
 - Page functionality: gigs (upcoming/past), music (players/embeds), history, gallery (uploads), social links, contact form
-- WYSIWYG content editor
+- Embeds in entries (YouTube, Spotify, Bandcamp players)
+- Clean-up of pictures no longer used by any entry; a picture library to reuse uploads
+- Web fonts (would need adding to the site, as the security policy only allows local fonts)
 - Background image upload in admin
 - Password change and reset; optional two-factor authentication
 - Menu reordering in admin

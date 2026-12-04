@@ -197,7 +197,7 @@ namespace BobSite.Data.Migrations
                     b.ToTable("BandLanguages");
                 });
 
-            modelBuilder.Entity("BobSite.Data.Entities.PageContent", b =>
+            modelBuilder.Entity("BobSite.Data.Entities.MediaFile", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -208,9 +208,50 @@ namespace BobSite.Data.Migrations
                     b.Property<int>("BandId")
                         .HasColumnType("int");
 
-                    b.Property<string>("BodyHtml")
+                    b.Property<string>("ContentType")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UploadedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BandId", "FileName")
+                        .IsUnique();
+
+                    b.ToTable("MediaFiles");
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageContent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BandId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Culture")
                         .IsRequired()
@@ -239,6 +280,85 @@ namespace BobSite.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PageContents");
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BandId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PageKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateOnly>("PostedDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BandId", "PageKey", "SortOrder");
+
+                    b.ToTable("PageEntries");
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageEntryText", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BandId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("EntryId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsMachineTranslated")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EntryId", "Culture")
+                        .IsUnique();
+
+                    b.ToTable("PageEntryTexts");
                 });
 
             modelBuilder.Entity("BobSite.Data.Entities.RegistrationInvite", b =>
@@ -372,6 +492,9 @@ namespace BobSite.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("BandId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EntrySort")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsEnabled")
@@ -576,6 +699,15 @@ namespace BobSite.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BobSite.Data.Entities.MediaFile", b =>
+                {
+                    b.HasOne("BobSite.Data.Entities.Band", null)
+                        .WithMany()
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BobSite.Data.Entities.PageContent", b =>
                 {
                     b.HasOne("BobSite.Data.Entities.Band", null)
@@ -583,6 +715,26 @@ namespace BobSite.Data.Migrations
                         .HasForeignKey("BandId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageEntry", b =>
+                {
+                    b.HasOne("BobSite.Data.Entities.Band", null)
+                        .WithMany()
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageEntryText", b =>
+                {
+                    b.HasOne("BobSite.Data.Entities.PageEntry", "Entry")
+                        .WithMany("Texts")
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Entry");
                 });
 
             modelBuilder.Entity("BobSite.Data.Entities.RegistrationInvite", b =>
@@ -679,6 +831,11 @@ namespace BobSite.Data.Migrations
                     b.Navigation("Domains");
 
                     b.Navigation("Languages");
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageEntry", b =>
+                {
+                    b.Navigation("Texts");
                 });
 
             modelBuilder.Entity("BobSite.Data.Entities.ShopLink", b =>

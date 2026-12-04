@@ -1,8 +1,11 @@
+using BobSite.Data.Entities;
+
 namespace BobSite.Site;
 
 public static class PageKeys
 {
     public const string Home = "Home";
+    public const string News = "News";
     public const string Live = "Live";
     public const string LiveUpcoming = "LiveUpcoming";
     public const string LivePast = "LivePast";
@@ -22,6 +25,10 @@ public static class PageKeys
 /// <param name="DefaultTitle">Initial (English) title for newly provisioned bands.</param>
 /// <param name="IsGroup">A menu heading whose page just redirects to its first enabled child.</param>
 /// <param name="CanDisable">Whether admins can switch the page off.</param>
+/// <param name="HasEntries">The page owns a list of entries, edited with the page editor.</param>
+/// <param name="DefaultSort">How entries are ordered until the band chooses otherwise.</param>
+/// <param name="EntriesFrom">Shows another page's entries instead of its own (Live › Upcoming/Past).</param>
+/// <param name="ShowsExpired">Shows only expired entries (Past shows), rather than only current ones.</param>
 public sealed record PageDefinition(
     string Key,
     string? ParentKey,
@@ -29,7 +36,15 @@ public sealed record PageDefinition(
     string DefaultTitle,
     int DefaultOrder,
     bool IsGroup = false,
-    bool CanDisable = true);
+    bool CanDisable = true,
+    bool HasEntries = false,
+    EntrySortMode DefaultSort = EntrySortMode.Manual,
+    string? EntriesFrom = null,
+    bool ShowsExpired = false)
+{
+    /// <summary>The page whose entries this page displays, or null if it shows none.</summary>
+    public string? EntryListKey => HasEntries ? Key : EntriesFrom;
+}
 
 /// <summary>
 /// The fixed set of pages every band site has. Bands can switch pages on/off and edit
@@ -40,18 +55,20 @@ public static class SiteMap
 {
     public static readonly IReadOnlyList<PageDefinition> All =
     [
-        new(PageKeys.Home,         null,             "/Index",         "Home",       0, CanDisable: false),
-        new(PageKeys.Live,         null,             "/Live/Index",    "Live Shows", 10, IsGroup: true),
-        new(PageKeys.LiveUpcoming, PageKeys.Live,    "/Live/Upcoming", "Upcoming",   11),
-        new(PageKeys.LivePast,     PageKeys.Live,    "/Live/Past",     "Past",       12),
-        new(PageKeys.Music,        null,             "/Music",         "Music",      20),
-        new(PageKeys.History,      null,             "/History",       "History",    30),
-        new(PageKeys.Gallery,      null,             "/Gallery",       "Gallery",    40),
-        new(PageKeys.Shop,         null,             "/Shop/Index",    "Shop",       50, IsGroup: true),
-        new(PageKeys.ShopMusic,    PageKeys.Shop,    "/Shop/Music",    "Music",      51),
-        new(PageKeys.ShopMerch,    PageKeys.Shop,    "/Shop/Merch",    "Merch",      52),
-        new(PageKeys.Social,       null,             "/Social",        "Social Media", 60),
-        new(PageKeys.Contact,      null,             "/Contact",       "Contact",    70),
+        new(PageKeys.Home,         null,          "/Index",         "Home",         0, CanDisable: false, HasEntries: true),
+        new(PageKeys.News,         null,          "/News",          "News",         5, HasEntries: true, DefaultSort: EntrySortMode.PostedNewestFirst),
+        // Gigs are edited once, on the Live Shows group, and appear under Upcoming or Past depending on their expiry date.
+        new(PageKeys.Live,         null,          "/Live/Index",    "Live Shows",   10, IsGroup: true, HasEntries: true, DefaultSort: EntrySortMode.ExpiryLatestFirst),
+        new(PageKeys.LiveUpcoming, PageKeys.Live, "/Live/Upcoming", "Upcoming",     11, EntriesFrom: PageKeys.Live),
+        new(PageKeys.LivePast,     PageKeys.Live, "/Live/Past",     "Past",         12, EntriesFrom: PageKeys.Live, ShowsExpired: true),
+        new(PageKeys.Music,        null,          "/Music",         "Music",        20, HasEntries: true),
+        new(PageKeys.History,      null,          "/History",       "History",      30, HasEntries: true),
+        new(PageKeys.Gallery,      null,          "/Gallery",       "Gallery",      40, HasEntries: true),
+        new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, IsGroup: true),
+        new(PageKeys.ShopMusic,    PageKeys.Shop, "/Shop/Music",    "Music",        51, HasEntries: true),
+        new(PageKeys.ShopMerch,    PageKeys.Shop, "/Shop/Merch",    "Merch",        52, HasEntries: true),
+        new(PageKeys.Social,       null,          "/Social",        "Social Media", 60, HasEntries: true),
+        new(PageKeys.Contact,      null,          "/Contact",       "Contact",      70, HasEntries: true),
     ];
 
     private static readonly Dictionary<string, PageDefinition> ByKey = All.ToDictionary(p => p.Key);
@@ -61,4 +78,7 @@ public static class SiteMap
     public static bool TryGet(string key, out PageDefinition definition) => ByKey.TryGetValue(key, out definition!);
 
     public static IEnumerable<PageDefinition> ChildrenOf(string key) => All.Where(p => p.ParentKey == key);
+
+    /// <summary>Pages that display the given page's entries (e.g. Upcoming and Past for Live).</summary>
+    public static IEnumerable<PageDefinition> ShowingEntriesOf(string key) => All.Where(p => p.EntriesFrom == key);
 }

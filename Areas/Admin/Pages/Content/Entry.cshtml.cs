@@ -1,0 +1,198 @@
+using System.Text.Json;
+using BobSite.Data.Entities;
+using BobSite.Localization;
+using BobSite.Services.Entries;
+using BobSite.Services.Media;
+using BobSite.Services.Translation;
+using BobSite.Site;
+using BobSite.Tenancy;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+
+namespace BobSite.Areas.Admin.Pages.Content;
+
+/// <summary>
+/// The page editor for one entry. The layout (rows of 1–3 items) is edited in the default language;
+/// other languages show the same layout with only the text editable. The browser-side editor
+/// (wwwroot/js/entry-editor.js) posts the whole entry back as JSON; it is validated and sanitised here.
+/// </summary>
+public class EntryModel(
+    ITenantContext tenant,
+    EntryAdminService entryAdmin,
+    MediaService media,
+    ITranslationService translator,
+    ILogger<EntryModel> logger) : PageModel
+{
+    [BindProperty(SupportsGet = true)]
+    public string Key { get; set; } = "";
+
+    [BindProperty(SupportsGet = true)]
+    public int? Id { get; set; }
+
+    /// <summary>Which language tab to open.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string? Lang { get; set; }
+
+    /// <summary>The editor's state: { layout, texts }.</summary>
+    [BindProperty]
+    public string? EditorJson { get; set; }
+
+    [BindProperty]
+    public DateOnly? PostedDate { get; set; }
+
+    [BindProperty]
+    public DateOnly? ExpiryDate { get; set; }
+
+    /// <summary>"save", "translate" (all languages) or "translate:{culture}".</summary>
+    [BindProperty]
+    public string? Command { get; set; }
+
+    public PageDefinition Definition { get; private set; } = default!;
+    public bool IsNew => Id is null or 0;
+    public bool ShowDates { get; private set; }
+    public EntrySortMode SortMode { get; private set; }
+    public string SourceCulture => tenant.Current.DefaultCulture;
+    public bool CanTranslate => translator.IsConfigured;
+    public bool HasOtherLanguages => tenant.Current.Cultures.Count > 1;
+
+    /// <summary>JSON handed to the browser-side editor.</summary>
+    public string EditorData { get; private set; } = "{}";
+
+    public string? ErrorMessage { get; private set; }
+
+    [TempData]
+    public string? StatusMessage { get; set; }
+
+    public async Task<IActionResult> OnGetAsync()
+    {
+        if (!await LoadPageAsync()) return NotFound();
+
+        PageEntry? entry = null;
+        if (!IsNew && (entry = await entryAdmin.FindAsync(Key, Id!.Value)) is null) return NotFound();
+
+        PostedDate = entry?.PostedDate ?? EntrySorting.Today;
+        ExpiryDate = entry?.ExpiryDate;
+        LoadStored(entry);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostSaveAsync()
+    {
+        if (!await LoadPageAsync()) return NotFound();
+
+        PageEntry? entry = null;
+        if (!IsNew && (entry = await entryAdmin.FindAsync(Key, Id!.Value)) is null) return NotFound();
+
+        EntrySubmission? submission = null;
+        try
+        {
+            submission = string.IsNullOrEmpty(EditorJson) ? null : JsonSerializer.Deserialize<EntrySubmission>(EditorJson, EntryJson.Options);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "Unreadable entry editor data for page {PageKey}", Key);
+        }
+
+        if (submission is null)
+        {
+            ErrorMessage = "The editor's data couldn't be read, so nothing was saved. Please reload the page and try again.";
+            LoadStored(entry);
+            return Page();
+        }
+
+        submission.PostedDate = PostedDate;
+        submission.ExpiryDate = ExpiryDate;
+
+        var (saved, error) = await entryAdmin.SaveAsync(Definition, entry, submission);
+        if (error is not null || saved is null)
+        {
+            // Show the editor again with what was posted, so no work is lost.
+            ErrorMessage = error ?? "Nothing was saved.";
+            BuildEditorData(submission.Layout, submission.Texts, entry);
+            return Page();
+        }
+
+        StatusMessage = IsNew ? "Entry added." : "Entry saved.";
+
+        if (Command is not null && Command.StartsWith("translate", StringComparison.Ordinal))
+        {
+            var target = Command.Length > "translate:".Length ? Command["translate:".Length..] : null;
+            try
+            {
+                var count = await entryAdmin.TranslateAsync(saved, target is null ? null : [target], HttpContext.RequestAborted);
+                StatusMessage = $"Saved, and translated into {count} language(s). Review and edit as needed.";
+                Lang = target ?? Lang;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+            {
+                logger.LogWarning(ex, "Translation failed for entry {EntryId}", saved.Id);
+                StatusMessage = $"Error: saved, but the translation failed: {ex.Message}";
+            }
+        }
+
+        return RedirectToPage(new { Key, Id = saved.Id, Lang });
+    }
+
+    /// <summary>Receives a picture that the browser has already resized. Returns JSON for the editor.</summary>
+    public async Task<IActionResult> OnPostUploadAsync(IFormFile? file, int width, int height)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        if (file is null) return BadRequest(new { error = "No file was received." });
+
+        try
+        {
+            var saved = await media.SaveAsync(file, width, height, HttpContext.RequestAborted);
+            return new JsonResult(new { file = saved.FileName, url = MediaService.UrlFor(saved.FileName), width = saved.Width, height = saved.Height });
+        }
+        catch (InvalidDataException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private void LoadStored(PageEntry? entry)
+    {
+        var layout = entry is null ? EntryLayout.CreateDefault() : EntryJson.DeserializeLayout(entry.LayoutJson);
+        var texts = tenant.Current.Cultures.ToDictionary(
+            c => c,
+            c => EntryJson.DeserializeTexts(entry?.Texts.FirstOrDefault(t => t.Culture == c)?.ContentJson));
+        BuildEditorData(layout, texts, entry);
+    }
+
+    private async Task<bool> LoadPageAsync()
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return false;
+        Definition = def;
+        ViewData["AdminSection"] = "pages";
+        SortMode = await entryAdmin.GetSortModeAsync(def);
+        ShowDates = SortMode.UsesDates() || SiteMap.ShowingEntriesOf(def.Key).Any();
+        if (Lang is null || !tenant.Current.Cultures.Contains(Lang)) Lang = SourceCulture;
+        return true;
+    }
+
+    private void BuildEditorData(EntryLayout layout, Dictionary<string, Dictionary<string, string>> texts, PageEntry? entry)
+    {
+        var states = entry is null ? null : EntryStatus.Languages(entry, tenant.Current.Cultures, SourceCulture);
+
+        var data = new
+        {
+            layout,
+            texts,
+            source = SourceCulture,
+            lang = Lang,
+            cultures = tenant.Current.Cultures.Select(c => new
+            {
+                code = c,
+                name = BandCultureMiddleware.DisplayName(c),
+                state = states is null ? null : EntryStatus.Badge(states[c]).Label,
+            }),
+            canTranslate = CanTranslate,
+            fonts = TextStyles.Fonts.Select(f => new { name = f.Name, stack = f.Stack }),
+            sizes = TextStyles.Sizes.Select(s => new { name = s.Name, value = s.Value }),
+            uploadUrl = Url.Page("/Content/Entry", "Upload", new { key = Key }),
+            maxUploadBytes = MediaService.MaxBytes,
+        };
+        // The default encoder escapes <, > and &, so this is safe inside <script type="application/json">.
+        EditorData = JsonSerializer.Serialize(data, EntryJson.Options);
+    }
+}

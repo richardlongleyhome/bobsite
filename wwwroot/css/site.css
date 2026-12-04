@@ -190,7 +190,48 @@ body {
     text-shadow: 0 4px 24px rgba(0, 0, 0, .6);
 }
 
-.home-hero .page-body { text-align: left; }
+.home-hero .page-body,
+.home-entries { text-align: left; }
+
+/* ---- Entries (built with the admin page editor) --------------------------
+   Phone: every item stacks full width. Tablet/desktop: the row's chosen split. */
+.entries { display: grid; gap: 1.5rem; }
+
+.entry { line-height: 1.7; overflow-wrap: anywhere; }
+
+.entry-date {
+    display: block;
+    color: var(--text-muted);
+    font-size: .85rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin-bottom: .75rem;
+}
+
+.entry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem 1.75rem;
+    align-items: start;
+}
+
+.entry-row + .entry-row { margin-top: 1.25rem; }
+
+.entry-empty { display: none; }
+
+@media (min-width: 768px) {
+    .entry-row-halves          { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .entry-row-third-twothirds { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    .entry-row-twothirds-third { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .entry-row-thirds          { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .entry-empty { display: block; }
+}
+
+.entry-text > :last-child { margin-bottom: 0; }
+.entry-text a { color: var(--accent); }
+
+.entry-image { margin: 0; text-align: center; }
+.entry-image img { max-width: 100%; height: auto; border-radius: .35rem; }
 
 /* ---- Shop links ---------------------------------------------------------- */
 .shop-links {

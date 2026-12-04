@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# BobSite uploaded pictures (Uploads:Path)
+App_Data/

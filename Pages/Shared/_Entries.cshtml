@@ -1,0 +1,50 @@
+@using BobSite.Services.Entries
+@model BobSite.Services.EntryListView
+
+@* Entries built with the admin page editor. Each row holds one to three items; on phones the items stack. *@
+@if (Model.Entries.Count > 0)
+{
+    <div class="entries">
+        @foreach (var entry in Model.Entries)
+        {
+            <article class="entry content-panel">
+                @if (Model.ShowPostedDate)
+                {
+                    <time class="entry-date" datetime="@entry.PostedDate.ToString("yyyy-MM-dd")">@entry.PostedDate.ToString("D")</time>
+                }
+                @foreach (var row in entry.Rows)
+                {
+                    <div class="entry-row entry-row-@EntryJson.CssName(row.Format)">
+                        @foreach (var item in row.Items)
+                        {
+                            switch (item.Type)
+                            {
+                                case ItemType.Text when item.Html.Length > 0:
+                                    @* Sanitised on save by ContentSanitizer. *@
+                                    <div class="entry-item entry-text">@Html.Raw(item.Html)</div>
+                                    break;
+                                case ItemType.Image:
+                                    <figure class="entry-item entry-image">
+                                        @if (item.Link is not null)
+                                        {
+                                            <a href="@item.Link" target="_blank" rel="noopener noreferrer">
+                                                <img src="@item.ImageUrl" alt="@item.Alt" width="@item.Width" height="@item.Height" loading="lazy" />
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <img src="@item.ImageUrl" alt="@item.Alt" width="@item.Width" height="@item.Height" loading="lazy" />
+                                        }
+                                    </figure>
+                                    break;
+                                default:
+                                    <div class="entry-item entry-empty" aria-hidden="true"></div>
+                                    break;
+                            }
+                        }
+                    </div>
+                }
+            </article>
+        }
+    </div>
+}

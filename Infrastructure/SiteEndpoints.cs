@@ -1,5 +1,6 @@
 using System.Text;
 using BobSite.Localization;
+using BobSite.Services.Media;
 using BobSite.Tenancy;
 
 namespace BobSite.Infrastructure;
@@ -28,6 +29,15 @@ public static class SiteEndpoints
                 ? returnUrl
                 : "/";
             return Results.LocalRedirect(target);
+        });
+
+        // Uploaded pictures. Each band only ever sees its own folder.
+        app.MapGet("/media/{fileName}", (string fileName, MediaService media, HttpContext context) =>
+        {
+            if (media.Resolve(fileName) is not { } file) return Results.NotFound();
+            // File names are random and never reused, so the file can be cached for good.
+            context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            return Results.File(file.Path, file.ContentType, enableRangeProcessing: true);
         });
 
         // Per-band CSS variables for the background images (keeps the CSP free of inline styles).

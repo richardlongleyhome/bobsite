@@ -10,14 +10,13 @@ namespace BobSite.Services;
 public sealed class ContentAdminService(
     AppDbContext db,
     ITenantContext tenant,
-    ContentSanitizer sanitizer,
     ITranslationService translator)
 {
     public const int TitleMaxLength = 200;
     public const int LabelMaxLength = 200;
     public const int DescriptionMaxLength = 1000;
 
-    public async Task SavePageContentAsync(string pageKey, string culture, string? title, string? bodyHtml)
+    public async Task SavePageTitleAsync(string pageKey, string culture, string? title)
     {
         EnsureCulture(culture);
 
@@ -29,19 +28,19 @@ public sealed class ContentAdminService(
         }
 
         row.Title = ContentSanitizer.CleanText(title, TitleMaxLength);
-        row.BodyHtml = sanitizer.Sanitize(bodyHtml);
         row.IsMachineTranslated = false; // a person has edited it
         row.UpdatedUtc = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Machine-translates a page from the default culture into the given cultures (or all others).</summary>
-    public async Task<int> TranslatePageAsync(string pageKey, IEnumerable<string>? targetCultures = null, CancellationToken ct = default)
+    /// <summary>Machine-translates a page title from the default culture into the given cultures (or all others).</summary>
+    public async Task<int> TranslatePageTitleAsync(string pageKey, IEnumerable<string>? targetCultures = null, CancellationToken ct = default)
     {
         var source = tenant.Current.DefaultCulture;
-        var src = await db.PageContents.AsNoTracking().FirstOrDefaultAsync(c => c.PageKey == pageKey && c.Culture == source, ct)
-                  ?? throw new InvalidOperationException("Add content in the default language before translating.");
+        var src = await db.PageContents.AsNoTracking().FirstOrDefaultAsync(c => c.PageKey == pageKey && c.Culture == source, ct);
+        if (src is null || src.Title.Length == 0)
+            throw new InvalidOperationException("Add a title in the default language before translating.");
 
         var targets = ResolveTargets(targetCultures);
         var existing = await db.PageContents.Where(c => c.PageKey == pageKey && targets.Contains(c.Culture)).ToListAsync(ct);
@@ -49,9 +48,6 @@ public sealed class ContentAdminService(
         foreach (var culture in targets)
         {
             var title = (await translator.TranslateAsync([src.Title], source, culture, TextFormat.Plain, ct))[0];
-            var body = string.IsNullOrWhiteSpace(src.BodyHtml)
-                ? ""
-                : (await translator.TranslateAsync([src.BodyHtml], source, culture, TextFormat.Html, ct))[0];
 
             var row = existing.FirstOrDefault(c => c.Culture == culture);
             if (row is null)
@@ -61,7 +57,6 @@ public sealed class ContentAdminService(
             }
 
             row.Title = ContentSanitizer.CleanText(title, TitleMaxLength);
-            row.BodyHtml = sanitizer.Sanitize(body); // never trust external output either
             row.IsMachineTranslated = true;
             row.UpdatedUtc = DateTime.UtcNow;
         }

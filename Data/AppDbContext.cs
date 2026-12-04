@@ -22,6 +22,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<BandLanguage> BandLanguages => Set<BandLanguage>();
     public DbSet<SitePage> SitePages => Set<SitePage>();
     public DbSet<PageContent> PageContents => Set<PageContent>();
+    public DbSet<PageEntry> PageEntries => Set<PageEntry>();
+    public DbSet<PageEntryText> PageEntryTexts => Set<PageEntryText>();
+    public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
     public DbSet<ShopLink> ShopLinks => Set<ShopLink>();
     public DbSet<ShopLinkTranslation> ShopLinkTranslations => Set<ShopLinkTranslation>();
     public DbSet<RegistrationInvite> RegistrationInvites => Set<RegistrationInvite>();
@@ -51,6 +54,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         {
             e.HasIndex(p => new { p.BandId, p.PageKey, p.Culture }).IsUnique();
             e.HasOne<Band>().WithMany().HasForeignKey(p => p.BandId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PageEntry>(e =>
+        {
+            e.HasIndex(p => new { p.BandId, p.PageKey, p.SortOrder });
+            e.HasOne<Band>().WithMany().HasForeignKey(p => p.BandId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(p => p.Texts).WithOne(t => t.Entry).HasForeignKey(t => t.EntryId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PageEntryText>().HasIndex(t => new { t.EntryId, t.Culture }).IsUnique();
+
+        builder.Entity<MediaFile>(e =>
+        {
+            e.HasIndex(m => new { m.BandId, m.FileName }).IsUnique();
+            e.HasOne<Band>().WithMany().HasForeignKey(m => m.BandId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ShopLink>(e =>

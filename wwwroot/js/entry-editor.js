@@ -1,0 +1,656 @@
+// BobSite page editor: edits one entry (rows of 1-3 items holding text or a picture).
+// The layout is edited in the default language; other languages share it and only their text is edited.
+// The whole entry is posted back as JSON in the form's EditorJson field; the server validates and sanitises it.
+// No inline scripts or handlers (the Content-Security-Policy blocks them): everything is wired up here.
+(function () {
+    'use strict';
+
+    const dataEl = document.getElementById('entry-editor-data');
+    const root = document.getElementById('entry-editor');
+    const form = document.getElementById('entry-form');
+    if (!dataEl || !root || !form) return;
+
+    const data = JSON.parse(dataEl.textContent);
+    const FORMATS = [
+        { id: 'one', count: 1, label: 'One item' },
+        { id: 'halves', count: 2, label: 'Two items, equal widths' },
+        { id: 'thirdTwoThirds', count: 2, label: 'Two items: 1/3 left, 2/3 right' },
+        { id: 'twoThirdsThird', count: 2, label: 'Two items: 2/3 left, 1/3 right' },
+        { id: 'thirds', count: 3, label: 'Three items, equal widths' },
+    ];
+    const CSS_NAME = { one: 'one', halves: 'halves', thirdTwoThirds: 'third-twothirds', twoThirdsThird: 'twothirds-third', thirds: 'thirds' };
+    const MARKER = 'bobsite-format-marker';
+
+    const state = {
+        layout: data.layout && Array.isArray(data.layout.rows) ? data.layout : { rows: [] },
+        texts: data.texts || {},
+        lang: data.lang || data.source,
+        selectedRow: null,
+        dirty: false,
+    };
+    data.cultures.forEach(c => { if (!state.texts[c.code]) state.texts[c.code] = {}; });
+    if (state.layout.rows.length === 0) state.layout.rows.push(newRow());
+    state.selectedRow = state.layout.rows[0].id;
+
+    const isSource = () => state.lang === data.source;
+    const findRow = id => state.layout.rows.find(r => r.id === id);
+    const findItem = id => { for (const r of state.layout.rows) { const i = r.items.find(x => x.id === id); if (i) return i; } return null; };
+    const formatOf = id => FORMATS.find(f => f.id === id) || FORMATS[0];
+    const token = () => (form.querySelector('input[name="__RequestVerificationToken"]') || {}).value || '';
+
+    function markDirty() { state.dirty = true; }
+
+    // ---- ids ---------------------------------------------------------------
+    function allIds() {
+        const ids = new Set();
+        state.layout.rows.forEach(r => { ids.add(r.id); r.items.forEach(i => ids.add(i.id)); });
+        return ids;
+    }
+    function newId(prefix) {
+        const ids = allIds();
+        let id;
+        do { id = prefix + Math.random().toString(36).slice(2, 10); } while (ids.has(id));
+        return id;
+    }
+    function newItem() { return { id: newId('i'), type: 'empty' }; }
+    function newRow() { return { id: newId('r'), format: 'one', items: [newItem()] }; }
+
+    function itemHasContent(item) {
+        if (item.type === 'image') return true;
+        if (item.type !== 'text') return false;
+        return data.cultures.some(c => textIsNonEmpty(state.texts[c.code][item.id]));
+    }
+    function textIsNonEmpty(html) {
+        if (!html) return false;
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        return div.textContent.trim().length > 0 || div.querySelector('img') !== null;
+    }
+    function dropTexts(itemIds) {
+        data.cultures.forEach(c => itemIds.forEach(id => { delete state.texts[c.code][id]; }));
+    }
+
+    // ---- small DOM helper --------------------------------------------------
+    function el(tag, attrs, ...children) {
+        const e = document.createElement(tag);
+        if (attrs) for (const [k, v] of Object.entries(attrs)) {
+            if (v === null || v === undefined || v === false) continue;
+            if (k === 'class') e.className = v;
+            else if (k === 'text') e.textContent = v;
+            else if (k === 'html') e.innerHTML = v;
+            else e.setAttribute(k, v === true ? '' : v);
+        }
+        children.flat().forEach(c => { if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); });
+        return e;
+    }
+    function formatDiagram(id) {
+        const f = formatOf(id);
+        return el('span', { class: 'ee-fmt ee-fmt-' + CSS_NAME[f.id], 'aria-hidden': 'true' }, ...Array.from({ length: f.count }, () => el('i')));
+    }
+
+    // ---- rendering -----------------------------------------------------------
+    function render() {
+        const scrollY = window.scrollY;
+        root.replaceChildren(renderTabs(), renderToolbar(), renderRows(), renderFooter());
+        window.scrollTo(0, scrollY);
+        document.getElementById('editor-lang').value = state.lang;
+    }
+
+    function renderTabs() {
+        if (data.cultures.length < 2) return document.createComment('one language');
+        const ul = el('ul', { class: 'nav nav-tabs ee-tabs', role: 'tablist' });
+        data.cultures.forEach(c => {
+            const active = c.code === state.lang;
+            const badge = c.code === data.source ? el('span', { class: 'badge text-bg-primary', text: 'source' })
+                : c.state ? el('span', { class: 'badge ' + badgeClass(c.state), text: c.state }) : null;
+            ul.append(el('li', { class: 'nav-item', role: 'presentation' },
+                el('button', { type: 'button', class: 'nav-link' + (active ? ' active' : ''), role: 'tab', 'aria-selected': active ? 'true' : 'false', 'data-act': 'lang', 'data-lang': c.code },
+                    c.name, ' ', badge)));
+        });
+        return ul;
+    }
+    function badgeClass(label) {
+        return { edited: 'text-bg-success', auto: 'text-bg-info', outdated: 'text-bg-warning', missing: 'text-bg-light border' }[label] || 'text-bg-light border';
+    }
+
+    function renderToolbar() {
+        const bar = el('div', { class: 'ee-toolbar', role: 'toolbar', 'aria-label': 'Text formatting' });
+
+        const font = el('select', { class: 'form-select form-select-sm', 'data-cmd': 'font', 'aria-label': 'Font', title: 'Font' },
+            el('option', { value: '', text: 'Font…' }),
+            el('option', { value: '-', text: 'Default font' }),
+            ...data.fonts.map(f => el('option', { value: f.stack, text: f.name })));
+        const size = el('select', { class: 'form-select form-select-sm', 'data-cmd': 'size', 'aria-label': 'Text size', title: 'Text size' },
+            el('option', { value: '', text: 'Size…' }),
+            ...data.sizes.map(s => el('option', { value: s.value, text: s.name })));
+        const color = el('label', { class: 'btn btn-sm btn-light ee-color', title: 'Text colour' },
+            el('span', { class: 'ee-color-a', text: 'A' }),
+            el('input', { type: 'color', 'data-cmd': 'color', value: '#e8b04a', 'aria-label': 'Text colour' }));
+
+        const btn = (cmd, label, title, extra) => el('button', { type: 'button', class: 'btn btn-sm btn-light' + (extra || ''), 'data-cmd': cmd, title, 'aria-label': title, html: label });
+        bar.append(
+            el('div', { class: 'ee-tb-group' }, font, size, color),
+            el('div', { class: 'ee-tb-group' },
+                btn('bold', '<b>B</b>', 'Bold'), btn('italic', '<i>I</i>', 'Italic'), btn('underline', '<u>U</u>', 'Underline')),
+            el('div', { class: 'ee-tb-group' },
+                btn('justifyLeft', '&#8676;', 'Align left'), btn('justifyCenter', '&#8596;', 'Centre'), btn('justifyRight', '&#8677;', 'Align right')),
+            el('div', { class: 'ee-tb-group' },
+                btn('insertUnorderedList', '&bull;&nbsp;List', 'Bulleted list'), btn('insertOrderedList', '1.&nbsp;List', 'Numbered list')),
+            el('div', { class: 'ee-tb-group' },
+                btn('link', 'Link', 'Add a link to the selected text'), btn('unlink', 'Unlink', 'Remove link'),
+                btn('removeFormat', 'Clear', 'Clear formatting of the selected text')),
+        );
+        return bar;
+    }
+
+    function renderRows() {
+        const wrap = el('div', { class: 'ee-rows' });
+        const rows = state.layout.rows;
+        rows.forEach((row, index) => wrap.append(renderRow(row, index, rows.length)));
+        return wrap;
+    }
+
+    function renderRow(row, index, total) {
+        const selected = isSource() && row.id === state.selectedRow;
+        const div = el('div', { class: 'ee-row' + (selected ? ' is-selected' : ''), 'data-row': row.id });
+
+        if (isSource()) {
+            const f = formatOf(row.format);
+            const menu = el('ul', { class: 'dropdown-menu ee-fmt-menu' },
+                ...FORMATS.map(opt => el('li', null,
+                    el('button', { type: 'button', class: 'dropdown-item' + (opt.id === row.format ? ' active' : ''), 'data-act': 'format', 'data-format': opt.id, title: opt.label, 'aria-label': opt.label },
+                        formatDiagram(opt.id), el('span', { class: 'ee-fmt-label', text: opt.label })))));
+            const tools = el('div', { class: 'ee-row-tools' },
+                el('span', { class: 'ee-row-label', text: 'Row ' + (index + 1) + ' of ' + total }),
+                el('div', { class: 'dropdown' },
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light dropdown-toggle', 'data-bs-toggle': 'dropdown', 'aria-expanded': 'false', title: 'Row layout: ' + f.label },
+                        formatDiagram(f.id), el('span', { class: 'visually-hidden', text: 'Row layout: ' + f.label })),
+                    menu),
+                el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'row-up', disabled: index === 0, title: 'Move row up', 'aria-label': 'Move row up', html: '&uarr;' }),
+                el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'row-down', disabled: index === total - 1, title: 'Move row down', 'aria-label': 'Move row down', html: '&darr;' }),
+                el('button', { type: 'button', class: 'btn btn-sm btn-outline-danger', 'data-act': 'row-remove', disabled: total === 1, title: 'Remove row', text: 'Remove row' }));
+            div.append(tools);
+        }
+
+        const grid = el('div', { class: 'ee-grid ee-grid-' + CSS_NAME[formatOf(row.format).id] });
+        row.items.forEach(item => grid.append(renderItem(item)));
+        div.append(grid);
+        return div;
+    }
+
+    function renderItem(item) {
+        const box = el('div', { class: 'ee-item ee-item-' + item.type, 'data-item': item.id });
+
+        if (item.type === 'empty') {
+            if (isSource()) {
+                box.append(el('div', { class: 'ee-empty-choice' },
+                    el('span', { class: 'text-secondary small', text: 'Add:' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-text', text: 'Text' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-image', text: 'Picture' })));
+            } else {
+                box.append(el('span', { class: 'text-secondary small', text: '(empty)' }));
+            }
+            return box;
+        }
+
+        if (item.type === 'text') {
+            const html = state.texts[state.lang][item.id] || '';
+            const area = el('div', {
+                class: 'ee-text entry-text', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true',
+                'aria-label': 'Text', lang: state.lang, 'data-text': item.id, 'data-placeholder': isSource() ? 'Type here…' : 'Type the translation here…',
+            });
+            area.innerHTML = html;
+            box.append(area);
+            if (!isSource()) {
+                const src = state.texts[data.source][item.id] || '';
+                if (textIsNonEmpty(src)) {
+                    box.append(el('details', { class: 'ee-source' },
+                        el('summary', { text: 'Original (' + data.source.toUpperCase() + ')' }),
+                        el('div', { class: 'entry-text', html: src })));
+                }
+            } else {
+                box.append(el('div', { class: 'ee-item-tools' },
+                    el('button', { type: 'button', class: 'btn btn-sm btn-link text-danger', 'data-act': 'item-clear', text: 'Remove text' })));
+            }
+            return box;
+        }
+
+        // picture
+        const img = el('img', { src: '/media/' + item.image, alt: item.alt || '', width: item.width || null, height: item.height || null });
+        box.append(el('div', { class: 'ee-image' }, img));
+        const info = [item.width && item.height ? item.width + ' × ' + item.height : null, item.link ? 'links to ' + item.link : null, item.alt ? null : 'no description']
+            .filter(Boolean).join(' · ');
+        box.append(el('div', { class: 'small text-secondary text-break', text: info }));
+        if (isSource()) {
+            box.append(el('div', { class: 'ee-item-tools' },
+                el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'image-resize', text: 'Resize' }),
+                el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'image-replace', text: 'Replace' }),
+                el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'image-details', text: 'Description & link' }),
+                el('button', { type: 'button', class: 'btn btn-sm btn-link text-danger', 'data-act': 'item-clear', text: 'Remove' })));
+        }
+        return box;
+    }
+
+    function renderFooter() {
+        const foot = el('div', { class: 'ee-footer' });
+        if (isSource()) {
+            foot.append(
+                el('button', { type: 'button', class: 'btn btn-outline-primary', 'data-act': 'row-add', text: '+ Add row' }),
+                el('span', { class: 'form-text ms-2', text: 'Click a row to change its layout, move it or remove it.' }));
+        } else {
+            foot.append(el('span', { class: 'form-text', text: 'Rows and pictures are shared by all languages; change them on the ' + nameOf(data.source) + ' tab. Only the text is translated.' }));
+            if (data.canTranslate) {
+                foot.append(' ', el('button', {
+                    type: 'submit', form: 'entry-form', name: 'Command', value: 'translate:' + state.lang, class: 'btn btn-sm btn-outline-primary ms-2',
+                    text: 'Save & auto-translate ' + state.lang.toUpperCase() + ' from ' + data.source.toUpperCase(),
+                }));
+            }
+        }
+        return foot;
+    }
+    const nameOf = code => (data.cultures.find(c => c.code === code) || { name: code }).name;
+
+    // ---- row and item actions ---------------------------------------------------
+    root.addEventListener('click', e => {
+        const target = e.target.closest('[data-act]');
+        const rowEl = e.target.closest('[data-row]');
+
+        if (rowEl && isSource() && rowEl.dataset.row !== state.selectedRow) selectRow(rowEl.dataset.row);
+        if (!target) return;
+
+        const row = rowEl ? findRow(rowEl.dataset.row) : null;
+        const itemEl = e.target.closest('[data-item]');
+        const item = itemEl ? findItem(itemEl.dataset.item) : null;
+        const rows = state.layout.rows;
+
+        switch (target.dataset.act) {
+            case 'lang':
+                state.lang = target.dataset.lang;
+                render();
+                break;
+            case 'format':
+                setFormat(row, target.dataset.format);
+                break;
+            case 'row-up':
+            case 'row-down': {
+                const i = rows.indexOf(row), j = i + (target.dataset.act === 'row-up' ? -1 : 1);
+                if (j < 0 || j >= rows.length) return;
+                [rows[i], rows[j]] = [rows[j], rows[i]];
+                markDirty(); render();
+                break;
+            }
+            case 'row-remove':
+                if (rows.length === 1) return;
+                if (!window.confirm('Remove row ' + (rows.indexOf(row) + 1) + ' and everything in it?' + (data.cultures.length > 1 ? ' (In every language.)' : ''))) return;
+                dropTexts(row.items.map(i => i.id));
+                { const at = rows.indexOf(row); rows.splice(at, 1); state.selectedRow = rows[Math.min(at, rows.length - 1)].id; }
+                markDirty(); render();
+                break;
+            case 'row-add': {
+                const r = newRow();
+                rows.push(r);
+                state.selectedRow = r.id;
+                markDirty(); render();
+                root.querySelector('[data-row="' + r.id + '"]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                break;
+            }
+            case 'make-text':
+                item.type = 'text';
+                markDirty(); render();
+                root.querySelector('[data-text="' + item.id + '"]').focus();
+                break;
+            case 'make-image':
+            case 'image-replace':
+                pickFile(item);
+                break;
+            case 'image-resize':
+                openResize({ url: '/media/' + item.image, width: item.width, height: item.height, isPng: /\.png$/.test(item.image) }, item);
+                break;
+            case 'image-details':
+                openDetails(item);
+                break;
+            case 'item-clear':
+                if (itemHasContent(item) && !window.confirm(item.type === 'image' ? 'Remove this picture?' : 'Remove this text?' + (data.cultures.length > 1 ? ' (In every language.)' : ''))) return;
+                dropTexts([item.id]);
+                Object.assign(item, { type: 'empty', image: undefined, width: undefined, height: undefined, alt: undefined, link: undefined });
+                markDirty(); render();
+                break;
+        }
+    });
+
+    // Keyboard users select a row by tabbing into it.
+    root.addEventListener('focusin', e => {
+        const rowEl = e.target.closest('[data-row]');
+        if (rowEl && isSource() && rowEl.dataset.row !== state.selectedRow && !e.target.closest('.ee-row-tools')) {
+            selectRow(rowEl.dataset.row);
+        }
+    });
+
+    function selectRow(id) {
+        state.selectedRow = id;
+        // The row tools are shown for the selected row by CSS.
+        root.querySelectorAll('.ee-row').forEach(r => r.classList.toggle('is-selected', r.dataset.row === id));
+    }
+
+    function setFormat(row, formatId) {
+        const f = formatOf(formatId);
+        if (f.id === row.format) return;
+        if (row.items.length > f.count) {
+            const dropped = row.items.slice(f.count);
+            if (dropped.some(itemHasContent) &&
+                !window.confirm('This layout has fewer items. The last ' + (dropped.length === 1 ? 'item' : dropped.length + ' items') + ' in this row will be removed. Continue?')) return;
+            dropTexts(dropped.map(i => i.id));
+            row.items = row.items.slice(0, f.count);
+        }
+        while (row.items.length < f.count) row.items.push(newItem());
+        row.format = f.id;
+        markDirty(); render();
+    }
+
+    // ---- text editing -----------------------------------------------------------
+    let savedRange = null;
+    let activeArea = null;
+
+    document.addEventListener('selectionchange', () => {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const node = sel.anchorNode;
+        const area = node && (node.nodeType === 1 ? node : node.parentElement)?.closest('.ee-text');
+        if (area && root.contains(area)) {
+            savedRange = sel.getRangeAt(0).cloneRange();
+            activeArea = area;
+        }
+    });
+
+    function restoreSelection() {
+        if (!activeArea || !document.body.contains(activeArea)) return false;
+        activeArea.focus();
+        if (savedRange) {
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(savedRange);
+        }
+        return true;
+    }
+
+    function syncArea(area) {
+        // Firefox writes align="center"; keep alignment as a style the sanitiser understands.
+        area.querySelectorAll('[align]').forEach(n => { n.style.textAlign = n.getAttribute('align'); n.removeAttribute('align'); });
+        const html = area.innerHTML;
+        state.texts[state.lang][area.dataset.text] = textIsNonEmpty(html) ? html : '';
+        markDirty();
+    }
+
+    root.addEventListener('input', e => {
+        const area = e.target.closest('.ee-text');
+        if (area) syncArea(area);
+    });
+
+    root.addEventListener('focusin', e => {
+        if (e.target.closest('.ee-text')) {
+            document.execCommand('defaultParagraphSeparator', false, 'p');
+            document.execCommand('styleWithCSS', false, false);
+        }
+    });
+
+    // Paste as plain text, so formatting copied from other sites or Word doesn't come along.
+    root.addEventListener('paste', e => {
+        if (!e.target.closest('.ee-text')) return;
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+        document.execCommand('insertText', false, text);
+    });
+
+    // Toolbar buttons must not steal the selection from the text.
+    root.addEventListener('mousedown', e => {
+        if (e.target.closest('.ee-toolbar button')) e.preventDefault();
+    });
+
+    root.addEventListener('click', e => {
+        const b = e.target.closest('.ee-toolbar button[data-cmd]');
+        if (!b) return;
+        if (!restoreSelection()) { flashToolbarHint(); return; }
+        const cmd = b.dataset.cmd;
+        if (cmd === 'link') {
+            const url = window.prompt('Link address (https://… or mailto:…)', 'https://');
+            if (!url) return;
+            if (!/^(https:\/\/[^\s]+|mailto:[^\s]+)$/i.test(url.trim())) { window.alert('Please enter a full address starting with https:// (or mailto:).'); return; }
+            restoreSelection();
+            if (window.getSelection().isCollapsed) document.execCommand('insertText', false, url.trim());
+            document.execCommand('createLink', false, url.trim());
+        } else {
+            document.execCommand(cmd, false, null);
+        }
+        syncArea(activeArea);
+    });
+
+    root.addEventListener('change', e => {
+        const c = e.target.closest('.ee-toolbar [data-cmd]');
+        if (!c) return;
+        const value = c.value;
+        if (c.tagName === 'SELECT') c.value = '';
+        if (!restoreSelection()) { flashToolbarHint(); return; }
+        if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); return; }
+        switch (c.dataset.cmd) {
+            case 'font': if (value) applyStyle('fontFamily', value === '-' ? '' : value); break;
+            case 'size': if (value) applyStyle('fontSize', value); break;
+            case 'color': applyStyle('color', value); break;
+        }
+        syncArea(activeArea);
+    });
+
+    // Wraps the selection in <span style="prop: value"> (or removes prop when value is empty).
+    // Uses a marker font name so every browser produces the same markup, then swaps it for a span.
+    function applyStyle(prop, value) {
+        document.execCommand('styleWithCSS', false, false);
+        document.execCommand('fontName', false, MARKER);
+        const marked = Array.from(activeArea.querySelectorAll('font[face="' + MARKER + '"], [style*="' + MARKER + '"]'));
+        let last = null;
+        marked.forEach(m => {
+            // The new value replaces the same property on anything inside.
+            m.querySelectorAll('[style]').forEach(n => { n.style[prop] = ''; if (!n.getAttribute('style')) n.removeAttribute('style'); });
+            if (m.tagName === 'FONT') {
+                if (value) {
+                    const span = document.createElement('span');
+                    span.style[prop] = value;
+                    while (m.firstChild) span.append(m.firstChild);
+                    m.replaceWith(span);
+                    last = span;
+                } else {
+                    const parent = m.parentNode;
+                    while (m.firstChild) parent.insertBefore(m.firstChild, m);
+                    m.remove();
+                }
+            } else {
+                m.style.fontFamily = '';
+                if (value) m.style[prop] = value;
+                if (!m.getAttribute('style')) m.removeAttribute('style');
+                last = m;
+            }
+        });
+        if (last) {
+            const range = document.createRange();
+            range.selectNodeContents(last);
+            const sel = window.getSelection();
+            sel.removeAllRanges(); sel.addRange(range);
+            savedRange = range.cloneRange();
+        }
+    }
+
+    function flashToolbarHint() {
+        const bar = root.querySelector('.ee-toolbar');
+        bar.classList.add('ee-hint');
+        setTimeout(() => bar.classList.remove('ee-hint'), 1200);
+        window.alert('Click into a text item and select some text first.');
+    }
+
+    // ---- pictures ---------------------------------------------------------------
+    const resizeModalEl = document.getElementById('ee-resize');
+    const resizeModal = new bootstrap.Modal(resizeModalEl);
+    const rImg = document.getElementById('ee-resize-img');
+    const rWidth = document.getElementById('ee-resize-width');
+    const rRange = document.getElementById('ee-resize-range');
+    const rHeight = document.getElementById('ee-resize-height');
+    const rInfo = document.getElementById('ee-resize-info');
+    const rPresets = document.getElementById('ee-resize-presets');
+    const rError = document.getElementById('ee-resize-error');
+    const rOk = document.getElementById('ee-resize-ok');
+    let resizeJob = null;
+
+    function pickFile(item) {
+        const input = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif' });
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            if (file) openResize({ file }, item);
+        });
+        input.click();
+    }
+
+    function openResize(source, item) {
+        const url = source.file ? URL.createObjectURL(source.file) : source.url;
+        const img = new Image();
+        img.onload = () => {
+            const w = img.naturalWidth, h = img.naturalHeight;
+            const isNew = !!source.file;
+            resizeJob = { img, file: source.file, item, w, h, isPng: source.file ? source.file.type === 'image/png' : source.isPng, url };
+            rImg.src = url;
+            rError.textContent = '';
+            rInfo.textContent = (isNew ? 'Original: ' : 'Current size: ') + w + ' × ' + h + ' pixels' +
+                (source.file ? ' (' + (source.file.size / 1048576).toFixed(1) + ' MB)' : '') + '.';
+            rWidth.max = rRange.max = w;
+            rWidth.min = rRange.min = Math.min(50, w);
+            setWidth(isNew ? Math.min(w, 1600) : w);
+            rPresets.replaceChildren(...[w, 2000, 1600, 1200, 800, 400].filter((p, i, a) => p <= w && a.indexOf(p) === i).map(p =>
+                el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-width': p, text: p === w ? 'Full size (' + w + ')' : String(p) })));
+            rOk.disabled = false;
+            rOk.textContent = isNew ? 'Use picture' : 'Resize';
+            resizeModal.show();
+        };
+        img.onerror = () => window.alert('That file could not be opened as a picture.');
+        img.src = url;
+    }
+
+    function setWidth(w) {
+        const job = resizeJob;
+        w = Math.max(Number(rWidth.min), Math.min(job.w, Math.round(Number(w) || job.w)));
+        rWidth.value = rRange.value = w;
+        rHeight.textContent = Math.max(1, Math.round(job.h * w / job.w));
+    }
+    rWidth.addEventListener('input', () => { if (resizeJob && rWidth.value) setWidth(rWidth.value); });
+    rRange.addEventListener('input', () => resizeJob && setWidth(rRange.value));
+    rPresets.addEventListener('click', e => { const b = e.target.closest('[data-width]'); if (b) setWidth(b.dataset.width); });
+    resizeModalEl.addEventListener('hidden.bs.modal', () => {
+        if (resizeJob && resizeJob.file) URL.revokeObjectURL(resizeJob.url);
+        resizeJob = null;
+    });
+
+    rOk.addEventListener('click', async () => {
+        const job = resizeJob;
+        if (!job) return;
+        const w = Number(rWidth.value), h = Math.max(1, Math.round(job.h * w / job.w));
+        rOk.disabled = true; rOk.textContent = 'Uploading…'; rError.textContent = '';
+        try {
+            let blob, name;
+            if (job.file && job.file.type === 'image/gif' && w === job.w) {
+                blob = job.file; name = 'picture.gif'; // keep animation: upload as is
+            } else {
+                // Redrawing also strips camera data (such as GPS location) from photos.
+                const type = job.isPng ? 'image/png' : 'image/jpeg';
+                blob = await drawResized(job.img, w, h, type);
+                name = type === 'image/png' ? 'picture.png' : 'picture.jpg';
+            }
+            if (blob.size > data.maxUploadBytes) throw new Error('The picture is still too large (' + (blob.size / 1048576).toFixed(1) + ' MB). Try a smaller width.');
+
+            const body = new FormData();
+            body.append('file', blob, job.file ? job.file.name.replace(/\.[^.]+$/, '') + name.slice(name.lastIndexOf('.')) : name);
+            body.append('width', w);
+            body.append('height', h);
+            body.append('__RequestVerificationToken', token());
+            const res = await fetch(data.uploadUrl, { method: 'POST', body, credentials: 'same-origin' });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(json.error || 'Upload failed (' + res.status + ').');
+
+            Object.assign(job.item, { type: 'image', image: json.file, width: json.width, height: json.height });
+            if (job.item.alt === undefined) job.item.alt = '';
+            dropTexts([job.item.id]);
+            markDirty();
+            resizeModal.hide();
+            render();
+        } catch (err) {
+            rError.textContent = err.message || String(err);
+            rOk.disabled = false; rOk.textContent = 'Try again';
+        }
+    });
+
+    function drawResized(img, w, h, type) {
+        // Halve in steps first: a single big downscale looks jagged.
+        let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
+        while (sw / 2 >= w) {
+            const c = document.createElement('canvas');
+            c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
+            const cx = c.getContext('2d');
+            cx.imageSmoothingQuality = 'high';
+            cx.drawImage(src, 0, 0, c.width, c.height);
+            src = c; sw = c.width; sh = c.height;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (type === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(src, 0, 0, w, h);
+        return new Promise((resolve, reject) =>
+            canvas.toBlob(b => b ? resolve(b) : reject(new Error('The picture could not be resized.')), type, 0.86));
+    }
+
+    const detailsModalEl = document.getElementById('ee-details');
+    const detailsModal = new bootstrap.Modal(detailsModalEl);
+    const dAlt = document.getElementById('ee-details-alt');
+    const dLink = document.getElementById('ee-details-link');
+    const dError = document.getElementById('ee-details-error');
+    let detailsItem = null;
+
+    function openDetails(item) {
+        detailsItem = item;
+        dAlt.value = item.alt || '';
+        dLink.value = item.link || '';
+        dError.textContent = '';
+        detailsModal.show();
+    }
+    detailsModalEl.addEventListener('shown.bs.modal', () => dAlt.focus());
+    document.getElementById('ee-details-ok').addEventListener('click', () => {
+        const link = dLink.value.trim();
+        if (link && link !== 'https://' && !/^https:\/\/[^\s]+$/i.test(link)) { dError.textContent = 'The link must start with https://'; return; }
+        detailsItem.alt = dAlt.value.trim();
+        detailsItem.link = link && link !== 'https://' ? link : undefined;
+        markDirty();
+        detailsModal.hide();
+        render();
+    });
+
+    // ---- dates ------------------------------------------------------------------
+    document.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
+        const input = document.querySelector(b.dataset.clear);
+        if (input) { input.value = ''; markDirty(); }
+    }));
+    form.addEventListener('input', markDirty);
+
+    // ---- saving -----------------------------------------------------------------
+    form.addEventListener('submit', () => {
+        const ids = new Set();
+        state.layout.rows.forEach(r => r.items.forEach(i => { if (i.type === 'text') ids.add(i.id); }));
+        const texts = {};
+        data.cultures.forEach(c => {
+            texts[c.code] = {};
+            ids.forEach(id => { texts[c.code][id] = state.texts[c.code][id] || ''; });
+        });
+        document.getElementById('editor-json').value = JSON.stringify({ layout: state.layout, texts });
+        state.dirty = false;
+    });
+
+    window.addEventListener('beforeunload', e => {
+        if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    render();
+})();

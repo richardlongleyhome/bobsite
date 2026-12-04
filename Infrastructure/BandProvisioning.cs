@@ -69,7 +69,6 @@ public sealed partial class BandProvisioning(AppDbContext db, ILogger<BandProvis
                     PageKey = def.Key,
                     Culture = band.DefaultCulture,
                     Title = def.Key == PageKeys.Home ? band.Name : def.DefaultTitle,
-                    BodyHtml = def.IsGroup ? "" : "<p>Content coming soon.</p>",
                 });
         }
 

@@ -47,9 +47,30 @@ Point each domain's DNS at the server; the app picks the band from the request's
 | Language choice (cookie, then browser, then band default) | `Localization/BandCultureMiddleware.cs` |
 | Machine translation | `Services/Translation/` |
 | Background images | `/band.css` endpoint + `wwwroot/css/site.css` (`.site-bg`) |
+| Page editor (entries, rows, items) | `Services/Entries/`, `Areas/Admin/Pages/Content/Entry.cshtml`, `wwwroot/js/entry-editor.js` |
+| Uploaded pictures | `Services/Media/MediaService.cs`, served at `/media/{file}` |
 
 **Adding a page in a later phase:** add it to `SiteMap.All`, create the Razor page deriving from `BandPageModel`.
 It's provisioned for every band at startup and appears in the admin automatically.
+
+## Page editor
+
+Every page's body is a list of **entries**, built in Admin → Pages → *page* → **Add entry**. An entry is a table of rows;
+each row holds 1, 2 or 3 items (text or a picture) in one of five layouts: full width, halves, 1/3 + 2/3, 2/3 + 1/3, or thirds.
+On phones the items in a row stack.
+
+- **Text**: font, size, colour, bold/italic/underline, alignment, lists and links. Fonts and sizes are a fixed list
+  (`Services/Entries/TextStyles.cs`), which is also the sanitiser's allow-list. Pasted text arrives unformatted.
+- **Pictures** are resized in the browser before upload (the file on the user's device is never touched), which also strips
+  camera data such as GPS location. Stored under `Uploads:Path` (default `App_Data/uploads/{bandId}/`, outside wwwroot), and
+  only served on the owning band's domain. Back this folder up along with the database.
+- **Translation**: the layout is shared by all languages; only text is translated (per item). *Save & auto-translate* translates
+  every language; each language tab also has its own button.
+- **Order**: per page, either manual (new entries at the end; arrows in the entries grid) or by posted/expiry date.
+  Defaults: News newest first; Live Shows by expiry date, latest first; everything else manual.
+- **Expiry**: an expired entry is hidden. Gigs are entered once under **Live Shows**; the expiry date (gig date, or the last
+  night of a tour) decides whether they show under Upcoming or Past. Entries with no expiry date never expire.
+
 
 ## Translation
 
@@ -73,7 +94,7 @@ Set the provider in `appsettings.json`:
 - Users belong to one band and can only sign in on that band's domain (checked at login and on every admin request).
 - Passwords: 12+ characters; lockout after 5 failures for 15 minutes; login/registration are rate-limited per IP.
 - Cookies are HttpOnly, SameSite=Strict, and Secure outside Development. Antiforgery tokens are required on all posts.
-- **XSS:** rich content is sanitised on save with an allow-list (HtmlSanitizer), including machine-translation output. Everything else is HTML-encoded by Razor. A strict Content-Security-Policy blocks inline scripts and styles. Loosen it in `Infrastructure/Security.cs` when adding embeds (YouTube, Spotify, etc.).
+- **XSS:** rich content is sanitised on save with an allow-list (HtmlSanitizer), including machine-translation output. Everything else is HTML-encoded by Razor. A strict Content-Security-Policy blocks inline scripts and `<style>` elements; inline style *attributes* are allowed only so the page editor's text colour/font/size work, and the sanitiser keeps nothing but those exact properties and values. Loosen it in `Infrastructure/Security.cs` when adding embeds (YouTube, Spotify, etc.).
 - Data-protection keys are stored in the database, so sign-ins survive restarts and work across servers.
 
 ## Phase 1 status
@@ -82,5 +103,10 @@ Done: multi-band framework, responsive layout with landscape/portrait background
 on/off switches, per-language content editing with auto-translation, shop links (open in a new tab),
 language selector, secure admin login, invite-only registration, users and invites admin.
 
-Next phases: page-specific features (gig listings, music players, gallery uploads, contact form, social links),
-a WYSIWYG editor, background image upload, password change/reset, optional 2FA.
+## Page editor status (December 2026)
+
+Done: entries made of rows of 1–3 text/picture items in five layouts, text formatting, picture upload with resizing,
+per-language text with auto-translation, manual or date ordering, expiry dates (Upcoming/Past for gigs), the entries grid, and the new News page.
+
+Next phases: page-specific features (music players, gallery, contact form, social links), embeds (YouTube, Spotify),
+unused-picture clean-up, background image upload, password change/reset, optional 2FA.

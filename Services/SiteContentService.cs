@@ -1,13 +1,25 @@
 using System.Globalization;
 using BobSite.Data;
 using BobSite.Data.Entities;
+using BobSite.Services.Entries;
+using BobSite.Services.Media;
 using BobSite.Site;
 using BobSite.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace BobSite.Services;
 
-public sealed record PageView(string Key, string Title, string BodyHtml, string Culture);
+public sealed record PageView(string Key, string Title, string Culture);
+
+public sealed record EntryView(int Id, DateOnly PostedDate, DateOnly? ExpiryDate, IReadOnlyList<RowView> Rows);
+
+public sealed record RowView(RowFormat Format, IReadOnlyList<ItemView> Items);
+
+/// <param name="Html">Text items: sanitised HTML in the visitor's language (falling back to the default language).</param>
+public sealed record ItemView(ItemType Type, string Html, string? ImageUrl, int? Width, int? Height, string Alt, string? Link);
+
+/// <param name="ShowPostedDate">Whether each entry shows its posted date (pages sorted by posted date, such as News).</param>
+public sealed record EntryListView(IReadOnlyList<EntryView> Entries, bool ShowPostedDate);
 
 public sealed record MenuItem(string Key, string Title, string RazorPage, IReadOnlyList<MenuItem> Children);
 
@@ -43,14 +55,68 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             .Where(c => c.PageKey == key && (c.Culture == culture || c.Culture == fallback))
             .ToListAsync();
 
-        var row = rows.FirstOrDefault(r => r.Culture == culture && HasText(r))
+        var row = rows.FirstOrDefault(r => r.Culture == culture && r.Title.Length > 0)
                   ?? rows.FirstOrDefault(r => r.Culture == fallback);
 
         return new PageView(
             key,
             row is { Title.Length: > 0 } ? row.Title : SiteMap.Get(key).DefaultTitle,
-            row?.BodyHtml ?? "",
             row?.Culture ?? fallback);
+    }
+
+    /// <summary>
+    /// The entries a page shows, sorted, in the visitor's language. Expired entries are hidden,
+    /// except on a page that lists only expired ones (Past shows).
+    /// </summary>
+    public async Task<EntryListView> GetEntriesAsync(PageDefinition page)
+    {
+        if (page.EntryListKey is not { } listKey) return new EntryListView([], false);
+
+        var pages = await GetPagesAsync();
+        var sort = (pages.TryGetValue(listKey, out var settings) ? settings.EntrySort : null) ?? SiteMap.Get(listKey).DefaultSort;
+
+        var culture = CurrentCulture;
+        var fallback = tenant.Current.DefaultCulture;
+        var today = EntrySorting.Today;
+
+        var entries = await db.PageEntries.AsNoTracking()
+            .Where(e => e.PageKey == listKey)
+            .Select(e => new PageEntry
+            {
+                Id = e.Id,
+                BandId = e.BandId,
+                PageKey = e.PageKey,
+                SortOrder = e.SortOrder,
+                PostedDate = e.PostedDate,
+                ExpiryDate = e.ExpiryDate,
+                LayoutJson = e.LayoutJson,
+                Texts = e.Texts.Where(t => t.Culture == culture || t.Culture == fallback).ToList(),
+            })
+            .ToListAsync();
+
+        var visible = entries.Where(e => e.IsExpired(today) == page.ShowsExpired);
+
+        var views = EntrySorting.Sort(visible, sort).Select(e =>
+        {
+            var local = EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == culture)?.ContentJson);
+            var source = culture == fallback ? local : EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == fallback)?.ContentJson);
+
+            // Per item: this language's text if there is any, otherwise the default language's.
+            string TextFor(string id) =>
+                local.TryGetValue(id, out var t) && t.Length > 0 ? t : source.GetValueOrDefault(id, "");
+
+            var layout = EntryJson.DeserializeLayout(e.LayoutJson);
+            var rows = layout.Rows.Select(r => new RowView(r.Format, r.Items.Select(i => i.Type switch
+            {
+                ItemType.Text => new ItemView(ItemType.Text, TextFor(i.Id), null, null, null, "", null),
+                ItemType.Image when i.Image is not null => new ItemView(ItemType.Image, "", MediaService.UrlFor(i.Image), i.Width, i.Height, i.Alt ?? "", i.Link),
+                _ => new ItemView(ItemType.Empty, "", null, null, null, "", null),
+            }).ToList())).ToList();
+
+            return new EntryView(e.Id, e.PostedDate, e.ExpiryDate, rows);
+        }).ToList();
+
+        return new EntryListView(views, sort.UsesPostedDate());
     }
 
     public async Task<string> GetTitleAsync(string key)
@@ -140,6 +206,4 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             .ToDictionary(g => g.Key, g => (g.FirstOrDefault(r => r.Culture == culture) ?? g.First()).Title);
         return _titles;
     }
-
-    private static bool HasText(PageContent c) => c.Title.Length > 0 || c.BodyHtml.Length > 0;
 }

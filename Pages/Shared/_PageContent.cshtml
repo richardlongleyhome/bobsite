@@ -1,10 +1,4 @@
-@model BobSite.Services.PageView
+@model BobSite.Pages.BandPageModel
 
-<h1 class="page-title">@Model.Title</h1>
-@if (Model.BodyHtml.Length > 0)
-{
-    <div class="content-panel page-body">
-        @* Sanitised on save by ContentSanitizer. *@
-        @Html.Raw(Model.BodyHtml)
-    </div>
-}
+<h1 class="page-title">@Model.PageText.Title</h1>
+<partial name="_Entries" model="Model.Entries" />

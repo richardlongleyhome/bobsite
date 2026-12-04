@@ -1,0 +1,144 @@
+@page
+@model EntryModel
+@using BobSite.Site
+@{
+    ViewData["Title"] = (Model.IsNew ? "New entry" : "Edit entry") + " | " + Model.Definition.DefaultTitle;
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+@if (Model.ErrorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-page="/Index">Pages</a></li>
+        <li class="breadcrumb-item"><a asp-page="/Content/Edit" asp-route-key="@Model.Key">@Model.Definition.DefaultTitle</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@(Model.IsNew ? "New entry" : "Edit entry")</li>
+    </ol>
+</nav>
+
+<form method="post" asp-page-handler="Save" asp-route-key="@Model.Key" asp-route-id="@Model.Id" id="entry-form">
+    <input type="hidden" name="EditorJson" id="editor-json" />
+    <input type="hidden" name="Lang" id="editor-lang" value="@Model.Lang" />
+
+    <div class="ee-actionbar">
+        <h1 class="h4 mb-0 me-auto">@(Model.IsNew ? "New entry" : "Edit entry") <small class="text-secondary">&middot; @Model.Definition.DefaultTitle</small></h1>
+        <a class="btn btn-outline-secondary" asp-page="/Content/Edit" asp-route-key="@Model.Key" data-leave>Back</a>
+        @if (Model.HasOtherLanguages)
+        {
+            <button type="submit" name="Command" value="translate" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                    title="Save, then replace the other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
+                Save &amp; auto-translate
+            </button>
+        }
+        <button type="submit" name="Command" value="save" class="btn btn-primary">Save</button>
+    </div>
+
+    @if (Model.ShowDates)
+    {
+        <div class="admin-card py-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-auto">
+                    <label for="posted-date" class="form-label mb-1">Date posted</label>
+                    <input type="date" id="posted-date" name="PostedDate" value="@Model.PostedDate?.ToString("yyyy-MM-dd")" class="form-control" required />
+                </div>
+                <div class="col-sm-auto">
+                    <label for="expiry-date" class="form-label mb-1">Expiry date <span class="text-secondary">(optional)</span></label>
+                    <div class="input-group">
+                        <input type="date" id="expiry-date" name="ExpiryDate" value="@Model.ExpiryDate?.ToString("yyyy-MM-dd")" class="form-control" />
+                        <button type="button" class="btn btn-outline-secondary" data-clear="#expiry-date" title="Remove the expiry date">&times;</button>
+                    </div>
+                </div>
+                <div class="col-sm form-text">
+                    @if (SiteMap.ShowingEntriesOf(Model.Key).Any())
+                    {
+                        <text>Set the expiry date to the date of the gig (or the end of the tour). Until then it shows under Upcoming, afterwards under Past.</text>
+                    }
+                    else
+                    {
+                        <text>After the expiry date the entry is hidden from visitors.</text>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <input type="hidden" name="PostedDate" value="@Model.PostedDate?.ToString("yyyy-MM-dd")" />
+        <input type="hidden" name="ExpiryDate" value="@Model.ExpiryDate?.ToString("yyyy-MM-dd")" />
+    }
+</form>
+
+@* The editor itself is built by entry-editor.js from the JSON below. *@
+<div id="entry-editor" class="ee" aria-label="Entry editor">
+    <noscript><div class="alert alert-warning">The page editor needs JavaScript.</div></noscript>
+</div>
+
+<script type="application/json" id="entry-editor-data">@Html.Raw(Model.EditorData)</script>
+
+@* Picture resize dialog *@
+<div class="modal fade" id="ee-resize" tabindex="-1" aria-labelledby="ee-resize-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="ee-resize-title">Picture size</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="ee-resize-preview mb-3"><img id="ee-resize-img" alt="Preview" /></div>
+                <p class="small text-secondary mb-2" id="ee-resize-info"></p>
+                <div class="row g-2 align-items-center mb-2">
+                    <div class="col-auto"><label for="ee-resize-width" class="col-form-label">Width</label></div>
+                    <div class="col-auto"><input type="number" id="ee-resize-width" class="form-control" min="50" step="1" /></div>
+                    <div class="col-auto">&times; <span id="ee-resize-height"></span> pixels</div>
+                </div>
+                <input type="range" id="ee-resize-range" class="form-range" min="50" step="1" aria-label="Width" />
+                <div class="d-flex flex-wrap gap-1 mt-2" id="ee-resize-presets"></div>
+                <p class="form-text mb-0 mt-3">
+                    The resized copy is stored on the website. The picture on your own device isn't changed.
+                    1600 pixels wide is plenty for most pictures; smaller files load faster on phones.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <span class="text-danger small me-auto" id="ee-resize-error" role="alert"></span>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="ee-resize-ok">Use picture</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Picture details dialog *@
+<div class="modal fade" id="ee-details" tabindex="-1" aria-labelledby="ee-details-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="ee-details-title">Picture details</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="ee-details-alt" class="form-label">Description</label>
+                    <input type="text" id="ee-details-alt" class="form-control" maxlength="300" />
+                    <div class="form-text">Read out to visitors using screen readers, and shown if the picture can't load.</div>
+                </div>
+                <div>
+                    <label for="ee-details-link" class="form-label">Link <span class="text-secondary">(optional)</span></label>
+                    <input type="url" id="ee-details-link" class="form-control" placeholder="https://" maxlength="1000" />
+                    <div class="form-text">Clicking the picture opens this address in a new tab, e.g. a ticket page.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span class="text-danger small me-auto" id="ee-details-error" role="alert"></span>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="ee-details-ok">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/entry-editor.js" asp-append-version="true"></script>
+}

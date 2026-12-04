@@ -1,9 +1,12 @@
 @page
 @model EditModel
+@using BobSite.Data.Entities
 @using BobSite.Localization
 @{
     ViewData["Title"] = $"Edit {Model.Definition.DefaultTitle}";
     var otherLanguages = Model.Editors.Count - 1;
+    var manual = Model.SortMode == EntrySortMode.Manual;
+    var usesDates = Model.SortMode.UsesDates() || Model.ShownOn.Count > 0;
 }
 
 <partial name="_StatusMessage" model="Model.StatusMessage" />
@@ -15,23 +18,148 @@
     </ol>
 </nav>
 
-<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">@Model.Definition.DefaultTitle</h1>
+<h1 class="h3 mb-3">@Model.Definition.DefaultTitle</h1>
+
+@if (Model.EntriesFrom is { } from)
+{
+    <div class="alert alert-info">
+        This page lists the entries of <strong>@from.DefaultTitle</strong>
+        @(Model.Definition.ShowsExpired ? "whose expiry date has passed." : "whose expiry date hasn't passed yet (or that have no expiry date).")
+        <a asp-page="/Content/Edit" asp-route-key="@from.Key">Add and edit them under @from.DefaultTitle</a>.
+    </div>
+}
+
+@* ---- Entries ---- *@
+@if (Model.Definition.HasEntries)
+{
+    <div class="admin-card">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Entries</h2>
+            <a class="btn btn-primary" asp-page="/Content/Entry" asp-route-key="@Model.Key">+ Add entry</a>
+        </div>
+
+        @if (Model.ShownOn.Count > 0)
+        {
+            <p class="text-secondary small">
+                Each entry's <strong>expiry date</strong> (e.g. the date of the gig, or the last night of a tour) decides where it appears:
+                @string.Join(" until then, ", Model.ShownOn.Select(p => p.DefaultTitle)) afterwards.
+                Entries with no expiry date stay under @Model.ShownOn[0].DefaultTitle.
+            </p>
+        }
+
+        <form method="post" asp-page-handler="Sort" asp-route-key="@Model.Key" class="row g-2 align-items-center mb-3">
+            <div class="col-auto"><label for="sort-mode" class="col-form-label">Order entries by</label></div>
+            <div class="col-auto">
+                <select id="sort-mode" name="mode" class="form-select form-select-sm">
+                    @foreach (var mode in Enum.GetValues<EntrySortMode>())
+                    {
+                        <option value="@mode" selected="@(mode == Model.SortMode)">@mode.Describe()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></div>
+            <div class="col-12 form-text mt-0">
+                @(manual ? "New entries are added at the end. Use the arrows to change the order."
+                  : Model.ShownOn.Count > 0 ? $"Expired entries move to {Model.ShownOn.Last().DefaultTitle}."
+                  : "Each entry has a posted date and an optional expiry date. Expired entries are hidden from visitors.")
+            </div>
+        </form>
+
+        @if (Model.Entries.Count == 0)
+        {
+            <p class="text-secondary mb-0">No entries yet. Visitors will just see the page title.</p>
+        }
+        else
+        {
+            <ol class="entry-grid list-unstyled mb-0">
+                @for (var i = 0; i < Model.Entries.Count; i++)
+                {
+                    var entry = Model.Entries[i];
+                    <li class="entry-card @(entry.IsExpired ? "is-expired" : "")">
+                        <a class="entry-card-thumb" asp-page="/Content/Entry" asp-route-key="@Model.Key" asp-route-id="@entry.Id" aria-label="Edit entry">
+                            @if (entry.ThumbnailUrl is not null)
+                            {
+                                <img src="@entry.ThumbnailUrl" alt="" loading="lazy" />
+                            }
+                            else
+                            {
+                                <span class="entry-card-noimg" aria-hidden="true">&para;</span>
+                            }
+                        </a>
+                        <div class="entry-card-body">
+                            <a class="entry-card-text" asp-page="/Content/Entry" asp-route-key="@Model.Key" asp-route-id="@entry.Id">
+                                @(entry.Snippet.Length > 0 ? entry.Snippet : "(no text)")
+                            </a>
+                            <div class="entry-card-meta small text-secondary">
+                                @entry.RowCount row@(entry.RowCount == 1 ? "" : "s")@(entry.PictureCount > 0 ? $", {entry.PictureCount} picture" + (entry.PictureCount == 1 ? "" : "s") : "")
+                                @if (usesDates)
+                                {
+                                    <span>&middot; Posted @entry.PostedDate.ToString("d MMM yyyy")</span>
+                                    @if (entry.ExpiryDate is { } expiry)
+                                    {
+                                        <span>&middot; Expires @expiry.ToString("d MMM yyyy")</span>
+                                    }
+                                }
+                                @if (entry.IsExpired)
+                                {
+                                    <span class="badge text-bg-secondary">expired</span>
+                                }
+                            </div>
+                            @if (otherLanguages > 0)
+                            {
+                                <div class="mt-1">
+                                    @foreach (var (culture, state) in entry.Languages)
+                                    {
+                                        var (css, label) = EntryStatus.Badge(state);
+                                        <span class="badge lang-status @css" title="@culture: @label">@culture.ToUpperInvariant() &middot; @label</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="entry-card-actions">
+                            @if (manual)
+                            {
+                                <form method="post" asp-page-handler="Move" asp-route-key="@Model.Key" asp-route-id="@entry.Id" asp-route-direction="-1" class="d-inline">
+                                    <button class="btn btn-sm btn-light" disabled="@(i == 0)" aria-label="Move up" title="Move up">&uarr;</button>
+                                </form>
+                                <form method="post" asp-page-handler="Move" asp-route-key="@Model.Key" asp-route-id="@entry.Id" asp-route-direction="1" class="d-inline">
+                                    <button class="btn btn-sm btn-light" disabled="@(i == Model.Entries.Count - 1)" aria-label="Move down" title="Move down">&darr;</button>
+                                </form>
+                            }
+                            <a class="btn btn-sm btn-outline-primary" asp-page="/Content/Entry" asp-route-key="@Model.Key" asp-route-id="@entry.Id">Edit</a>
+                            <form method="post" asp-page-handler="Delete" asp-route-key="@Model.Key" asp-route-id="@entry.Id" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this entry? This can't be undone.">Delete</button>
+                            </form>
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+    </div>
+}
+
+@* ---- Title ---- *@
+<h2 class="h5 mt-4">Title @(Model.Definition.IsGroup ? "(menu label)" : "(heading and menu label)")</h2>
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+    @if (!Model.CanTranslate && otherLanguages > 0)
+    {
+        <span class="text-secondary small">Automatic translation isn't configured; translations can still be entered by hand.</span>
+    }
+    else
+    {
+        <span></span>
+    }
     @if (otherLanguages > 0)
     {
         <form method="post" asp-page-handler="Translate" asp-route-key="@Model.Key">
-            <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
-                    title="Replaces all other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
-                Auto-translate to all languages
+            <button type="submit" class="btn btn-sm btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                    title="Replaces the title in all other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() title">
+                Auto-translate title to all languages
             </button>
         </form>
     }
 </div>
-
-@if (!Model.CanTranslate && otherLanguages > 0)
-{
-    <div class="alert alert-secondary small">Automatic translation isn't configured. Set <code>Translation:Provider</code> and the API key in appsettings. You can still enter translations by hand.</div>
-}
 
 <ul class="nav nav-tabs" role="tablist">
     @foreach (var editor in Model.Editors)
@@ -68,11 +196,6 @@
         var active = editor.Culture == Model.Lang;
         var isSource = editor.Culture == Model.SourceCulture;
         <div class="tab-pane fade @(active ? "show active" : "")" id="pane-@editor.Culture" role="tabpanel" aria-labelledby="tab-@editor.Culture" tabindex="0">
-            @if (editor.IsOutdated)
-            {
-                <div class="alert alert-warning small">The @Model.SourceCulture.ToUpperInvariant() text has changed since this was last updated.</div>
-            }
-
             <form method="post" asp-page-handler="Save" asp-route-key="@Model.Key">
                 @if (active)
                 {
@@ -81,33 +204,16 @@
                 <input type="hidden" name="Input.Culture" value="@editor.Culture" />
 
                 <div class="mb-3">
-                    <label class="form-label" for="title-@editor.Culture">Title @(Model.Definition.IsGroup ? "(menu label)" : "(heading and menu label)")</label>
+                    <label class="visually-hidden" for="title-@editor.Culture">Title</label>
                     <input class="form-control" id="title-@editor.Culture" name="Input.Title" value="@editor.Title" maxlength="200" lang="@editor.Culture" />
                 </div>
 
-                @if (!Model.Definition.IsGroup)
-                {
-                    <div class="mb-3">
-                        <label class="form-label" for="body-@editor.Culture">Content (HTML)</label>
-                        <textarea class="form-control html-editor" id="body-@editor.Culture" name="Input.BodyHtml" rows="14" lang="@editor.Culture">@editor.BodyHtml</textarea>
-                        <div class="form-text">
-                            Allowed: paragraphs, headings (h2&ndash;h6), bold/italic, lists, links, images, tables, blockquotes.
-                            Anything else (scripts, styles, embeds) is removed when you save.
-                        </div>
-                    </div>
-                }
-                else
-                {
-                    <input type="hidden" name="Input.BodyHtml" value="" />
-                }
-
                 <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <button type="submit" class="btn btn-primary">Save @editor.Culture.ToUpperInvariant()</button>
+                    <button type="submit" class="btn btn-primary">Save @editor.Culture.ToUpperInvariant() title</button>
                     @if (!isSource)
                     {
                         <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
-                                formaction="@Url.Page("/Content/Edit", "Translate", new { key = Model.Key, target = editor.Culture })"
-                                title="Replace this language with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
+                                formaction="@Url.Page("/Content/Edit", "Translate", new { key = Model.Key, target = editor.Culture })">
                             Auto-translate from @Model.SourceCulture.ToUpperInvariant()
                         </button>
                     }
@@ -120,8 +226,3 @@
         </div>
     }
 </div>
-
-@if (Model.Editors.Count == 1)
-{
-    <p class="text-secondary small">Only one language is enabled. Add more under <a asp-page="/Settings/Index">Settings</a>.</p>
-}

@@ -4,6 +4,8 @@ using BobSite.Data.Entities;
 using BobSite.Infrastructure;
 using BobSite.Localization;
 using BobSite.Services;
+using BobSite.Services.Entries;
+using BobSite.Services.Media;
 using BobSite.Services.Translation;
 using BobSite.Tenancy;
 using Microsoft.AspNetCore.Authorization;
@@ -88,6 +90,8 @@ builder.Services.AddRateLimiter(o =>
 builder.Services.AddSingleton<ContentSanitizer>();
 builder.Services.AddScoped<SiteContentService>();
 builder.Services.AddScoped<ContentAdminService>();
+builder.Services.AddScoped<EntryAdminService>();
+builder.Services.AddScoped<MediaService>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<BandProvisioning>();
 

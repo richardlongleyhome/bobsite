@@ -27,7 +27,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
 
         var pages = await db.SitePages.AsNoTracking().ToDictionaryAsync(p => p.PageKey);
         var contents = await db.PageContents.AsNoTracking()
-            .Select(c => new { c.PageKey, c.Culture, c.Title, c.IsMachineTranslated, c.UpdatedUtc, HasText = c.Title != "" || c.BodyHtml != "" })
+            .Select(c => new { c.PageKey, c.Culture, c.Title, c.IsMachineTranslated, c.UpdatedUtc, HasText = c.Title != "" })
             .ToListAsync();
 
         // Parents first, each followed by its children.

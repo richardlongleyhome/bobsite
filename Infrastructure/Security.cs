@@ -59,6 +59,10 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IConfigurati
             "default-src 'self'; " +
             "img-src 'self' https: data:; " +
             "style-src 'self'; " +
+            // Inline style *attributes* carry the page editor's text colour/font/size. The sanitiser only
+            // keeps those exact properties and values, and <style> elements stay blocked (style-src-elem).
+            "style-src-elem 'self'; " +
+            "style-src-attr 'unsafe-inline'; " +
             "script-src 'self'; " +
             "font-src 'self'; " +
             "connect-src 'self'; " +

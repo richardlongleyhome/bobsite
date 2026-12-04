@@ -28,3 +28,159 @@ body { background: #f4f5f7; }
 .auth-card { max-width: 420px; margin: 3rem auto; }
 
 .col-min { width: 1%; }
+
+/* ==========================================================================
+   Page editor: entries grid (page screen) and entry editor
+   ========================================================================== */
+
+/* Entries grid: minimised view of each entry */
+.entry-grid { display: grid; gap: .6rem; }
+
+.entry-card {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: .5rem .9rem;
+    align-items: center;
+    padding: .6rem;
+    border: 1px solid #e3e5e8;
+    border-radius: .4rem;
+    background: #fafbfc;
+}
+
+.entry-card.is-expired { opacity: .7; }
+
+.entry-card-thumb {
+    width: 4.5rem;
+    height: 3.4rem;
+    border-radius: .3rem;
+    overflow: hidden;
+    background: #e9ecef;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.entry-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.entry-card-noimg { color: #adb5bd; font-size: 1.6rem; }
+.entry-card-text { color: inherit; text-decoration: none; display: block; overflow-wrap: anywhere; }
+.entry-card-text:hover { text-decoration: underline; }
+.entry-card-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
+
+@media (min-width: 768px) {
+    .entry-card { grid-template-columns: 4.5rem minmax(0, 1fr) auto; }
+    .entry-card-actions { grid-column: auto; }
+}
+
+/* Entry editor */
+.ee-actionbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    padding: .6rem 0;
+    margin-bottom: .75rem;
+    background: #f4f5f7;
+    border-bottom: 1px solid #e3e5e8;
+}
+
+.ee { background: #fff; border: 1px solid #e3e5e8; border-radius: .5rem; padding: 0 0 1rem; }
+.ee-tabs { padding: .5rem .75rem 0; background: #f8f9fa; border-radius: .5rem .5rem 0 0; }
+
+.ee-toolbar {
+    position: sticky;
+    top: 3.6rem;
+    z-index: 1010;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem .75rem;
+    padding: .5rem .75rem;
+    background: #fff;
+    border-bottom: 1px solid #e3e5e8;
+    transition: box-shadow .2s;
+}
+
+.ee-toolbar.ee-hint { box-shadow: 0 0 0 3px rgba(13, 110, 253, .35); }
+.ee-tb-group { display: flex; gap: .2rem; align-items: center; }
+.ee-tb-group .form-select { width: auto; }
+
+.ee-color { position: relative; display: inline-flex; align-items: center; }
+.ee-color-a { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; }
+.ee-color input[type=color] { width: 1.6rem; height: 1.4rem; padding: 0; border: 0; margin-left: .25rem; background: none; cursor: pointer; }
+
+.ee-rows { padding: .75rem; display: grid; gap: .75rem; }
+
+.ee-row {
+    border: 1px dashed #ced4da;
+    border-radius: .4rem;
+    padding: .5rem;
+    cursor: pointer;
+}
+
+.ee-row.is-selected { border: 2px solid #0d6efd; padding: calc(.5rem - 1px); cursor: default; }
+
+.ee-row-tools { display: none; flex-wrap: wrap; gap: .3rem; align-items: center; margin-bottom: .5rem; }
+.ee-row.is-selected .ee-row-tools { display: flex; }
+.ee-row-label { font-size: .8rem; color: #6c757d; margin-right: auto; }
+
+/* Items: stacked on phones, the row's split from tablet width up (same as the public site). */
+.ee-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+
+@media (min-width: 768px) {
+    .ee-grid-halves          { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ee-grid-third-twothirds { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    .ee-grid-twothirds-third { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .ee-grid-thirds          { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.ee-item { min-height: 4.5rem; border-radius: .3rem; background: #f8f9fa; padding: .4rem; display: flex; flex-direction: column; gap: .3rem; }
+.ee-item-empty { align-items: center; justify-content: center; }
+.ee-empty-choice { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+
+.ee-text {
+    min-height: 4rem;
+    padding: .5rem .6rem;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: .25rem;
+    line-height: 1.6;
+    cursor: text;
+    overflow-wrap: anywhere;
+}
+
+.ee-text:focus { outline: 0; border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .2); }
+.ee-text:empty::before { content: attr(data-placeholder); color: #adb5bd; }
+.ee-text > :last-child { margin-bottom: 0; }
+.ee-text img { max-width: 100%; }
+
+.ee-source { font-size: .85rem; color: #6c757d; }
+.ee-source summary { cursor: pointer; }
+.ee-source .entry-text { padding: .3rem .5rem; border-left: 3px solid #dee2e6; margin-top: .25rem; }
+
+.ee-image { text-align: center; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: .25rem; }
+.ee-image img { max-width: 100%; height: auto; max-height: 24rem; object-fit: contain; }
+.ee-item-tools { display: flex; flex-wrap: wrap; gap: .25rem; }
+
+.ee-footer { padding: 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+
+/* Row layout diagrams (format picker) */
+.ee-fmt { display: inline-flex; gap: 2px; width: 3rem; height: 1.25rem; vertical-align: middle; }
+.ee-fmt i { display: block; background: #6c8ebf; border-radius: 2px; flex: 1 1 0; }
+.ee-fmt-third-twothirds i:last-child,
+.ee-fmt-twothirds-third i:first-child { flex-grow: 2; }
+.dropdown-item.active .ee-fmt i { background: #fff; }
+.ee-fmt-menu .dropdown-item { display: flex; align-items: center; gap: .6rem; }
+.ee-fmt-label { font-size: .85rem; }
+
+/* Resize dialog */
+.ee-resize-preview { text-align: center; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: .3rem; }
+.ee-resize-preview img { max-width: 100%; max-height: 50vh; object-fit: contain; }
+#ee-resize-width { width: 7rem; }
+
+@media (max-width: 575.98px) {
+    .ee-actionbar h1 { width: 100%; }
+    .ee-toolbar { top: 6.2rem; }
+}
