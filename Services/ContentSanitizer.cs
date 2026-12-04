@@ -48,11 +48,20 @@ public sealed partial class ContentSanitizer
         {
             if (e.Node is not IElement el) return;
 
-            // Links in content open safely in a new tab.
-            if (el.TagName == "A" && el.HasAttribute("href"))
+            // Web links in content open safely in a new tab. Email (mailto:) links open in place,
+            // as a new tab would just be left empty once the email program opens.
+            if (el.TagName == "A" && el.GetAttribute("href") is { } href)
             {
-                el.SetAttribute("target", "_blank");
-                el.SetAttribute("rel", "noopener noreferrer");
+                if (href.TrimStart().StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+                {
+                    el.RemoveAttribute("target");
+                    el.RemoveAttribute("rel");
+                }
+                else
+                {
+                    el.SetAttribute("target", "_blank");
+                    el.SetAttribute("rel", "noopener noreferrer");
+                }
             }
 
             if (el.GetAttribute("style") is { } style)

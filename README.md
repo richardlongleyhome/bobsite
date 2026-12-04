@@ -50,6 +50,7 @@ Point each domain's DNS at the server; the app picks the band from the request's
 | Background images | `/band.css` endpoint + `wwwroot/css/site.css` (`.site-bg`) |
 | Page editor (entries, rows, items) | `Services/Entries/`, `Areas/Admin/Pages/Content/Entry.cshtml`, `wwwroot/js/entry-editor.js` |
 | Uploaded pictures | `Services/Media/MediaService.cs`, served at `/media/{file}` |
+| Social media icons (platforms, icons) | `Site/SocialPlatforms.cs`, `Services/SocialLinkService.cs` |
 
 **Adding a page in a later phase:** add it to `SiteMap.All`, create the Razor page deriving from `BandPageModel`.
 It's provisioned for every band at startup and appears in the admin automatically.
@@ -106,10 +107,27 @@ Done: multi-band framework, responsive layout with landscape/portrait background
 on/off switches, per-language content editing with auto-translation, shop links (open in a new tab),
 language selector, secure admin login, invite-only registration, users and invites admin.
 
+## Social media icons
+
+There is no Social Media page. Instead, icons for Instagram, YouTube, Spotify, Facebook and X/Twitter sit in the footer of
+every page, which stays pinned to the bottom of the screen on long pages. Admin → Social media has a "Show" tick box and an
+address per platform. Ticked icons with an address open that page in a new tab; a ticked icon with no address yet links to
+the home page; unticked icons are hidden. Each address must be https and on that platform's own site (e.g. instagram.com),
+which catches pasting a link into the wrong box. Icons are simple line drawings in the site's colours, defined in
+`Site/SocialPlatforms.cs`; adding a platform there (e.g. TikTok) adds it everywhere.
+
+## Getting to the admin
+
+The admin area is at `/admin` (configurable with `Admin:Path`). Every page in it, except sign-in and register, requires
+signing in as an admin of that band; anyone else, including someone who just types the address, is sent to the sign-in
+page. Signed-in admins also see an "Admin" link at the end of the site menu; nobody else does, and pages showing it are
+sent with `Cache-Control: private, no-store` so they are never cached for another visitor. With development auto-login
+on, every visitor on localhost is signed in as the admin, so set `DevSite:AutoLogin` to false to see the site as the public will.
+
 ## Page editor status (December 2026)
 
 Done: entries made of rows of 1–3 text/picture items in five layouts, text formatting, picture upload with resizing,
 per-language text with auto-translation, manual or date ordering, expiry dates (Upcoming/Past for gigs), the entries grid, and the new News page.
 
-Next phases: page-specific features (music players, gallery, contact form, social links), embeds (YouTube, Spotify),
+Next phases: page-specific features (music players, gallery, contact form), embeds (YouTube, Spotify),
 unused-picture clean-up, background image upload, password change/reset, optional 2FA.

@@ -41,7 +41,6 @@ The site has several pages, selected from a menu:
 | History | | Page editor done |
 | Gallery | | Page editor done |
 | Shop | Music, Merch | Done (see 3.2); intro text uses the page editor |
-| Social Media | | Page editor done |
 | Contact | | Page editor done |
 
 "Page editor done" means: the page exists, appears in the menu, can be switched on or off, has a translatable
@@ -52,7 +51,8 @@ that (e.g. a contact form) is added in later phases.
 |---|---|---|---|
 | 3.1 | Pages selected from a menu | Done | Menu labels come from each page's title, translated. |
 | 3.2 | Shop pages simply link to Bandcamp pages for now, each opening in a new browser tab | Done | Admin → Shop links. Only `https://` URLs are accepted. Links open with `target="_blank" rel="noopener noreferrer"`. |
-| 3.3 | Page-specific functionality for each page | Planned | E.g. gig listings, music players, gallery uploads, contact form, social links. |
+| 3.3 | Page-specific functionality for each page | Planned | E.g. gig listings, music players, gallery uploads, contact form. |
+| 3.4 | Social media icons linking to the band's Instagram, YouTube, Spotify, Facebook and Twitter pages, replacing the Social Media page *(requested 4 Dec 2026)* | Done | No Social Media page: icons are always visible in a footer pinned to the bottom of the screen on every page. Admin → Social media has a "Show" tick box and an address per platform; a ticked icon with no address links to the home page. Addresses must be https and on that platform's own domain, and open in a new tab. Twitter is shown as "X (Twitter)" with the X logo and accepts x.com or twitter.com addresses. The old Social Media page and its content are removed by the SocialIcons migration. |
 
 ## 4. Languages and translation
 
@@ -68,7 +68,7 @@ that (e.g. a contact form) is added in later phases.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 5.1 | Hidden admin page, reached via a direct URL | Done | Not linked from the public site. Path is configurable (`Admin:Path`, default `/admin`; change it before going live). Sends `noindex`. |
+| 5.1 | Hidden admin page, reached via a direct URL | Done | Hidden from visitors: only this band's signed-in admins see an "Admin" link in the site menu (changed 4 Dec 2026); pages showing it are never cached. Anyone else who types the address is sent to sign in. Path is configurable (`Admin:Path`, default `/admin`; change it before going live). Sends `noindex`. |
 | 5.2 | Admin requires login | Done | |
 | 5.3 | Admin has pages for editing each of the public pages | Done (framework) | One editor covers every page's title and body. Page-specific editors are added alongside each page's functionality. |
 | 5.4 | Admin can turn each page on or off | Done | Home is always on. Turning a menu group off hides its sub-pages; a group with no visible sub-pages is hidden. |
@@ -142,7 +142,7 @@ These weren't specified in the outline. Each can be revisited.
 
 ## Candidate items for later phases
 
-- Page functionality: gigs (upcoming/past), music (players/embeds), history, gallery (uploads), social links, contact form
+- Page functionality: gigs (upcoming/past), music (players/embeds), history, gallery (uploads), contact form
 - Embeds in entries (YouTube, Spotify, Bandcamp players)
 - Clean-up of pictures no longer used by any entry; a picture library to reuse uploads
 - Web fonts (would need adding to the site, as the security policy only allows local fonts)

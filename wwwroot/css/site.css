@@ -86,6 +86,17 @@ body {
 
 .lang-select .lang-name { display: none; }
 
+/* Link to the admin area, shown only to this band's signed-in admins. */
+.site-menu .admin-link {
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    font-size: .9rem;
+    font-weight: 600;
+    text-align: center;
+}
+.site-menu .admin-link:hover { background: var(--accent); color: #111; }
+
 /* Phone/small tablet: full-height slide-in panel with every page visible (no nested taps). */
 @media (max-width: 991.98px) {
     .site-menu.offcanvas-lg {
@@ -128,6 +139,7 @@ body {
     }
 
     .lang-select { margin-top: 1.5rem; }
+    .site-menu .admin-link { margin-top: 1.5rem; padding-block: .5rem; }
     .lang-select .lang-code { display: none; }
     .lang-select .lang-name { display: inline; }
     .lang-select .dropdown-menu .dropdown-item { font-size: 1rem; }
@@ -143,6 +155,7 @@ body {
     }
 
     .lang-select { margin-left: .75rem; padding-left: .75rem; border-left: 1px solid var(--panel-border); }
+    .site-menu .admin-link { margin-left: .75rem; padding: .3rem .9rem !important; align-self: center; }
 }
 
 /* ---- Content ------------------------------------------------------------ */
@@ -260,14 +273,55 @@ body {
 .shop-link-go { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 1.4rem; color: var(--accent); }
 
 /* ---- Footer -------------------------------------------------------------- */
+/* Sticky, not fixed: on short pages it sits at the bottom of the page (body is a
+   full-height flex column); on long pages it stays pinned to the bottom of the screen. */
 .site-footer {
     flex-shrink: 0;
-    padding: 1.25rem 0;
+    position: sticky;
+    bottom: 0;
+    z-index: 1020;
+    padding: .35rem 0 calc(.35rem + env(safe-area-inset-bottom, 0px));
     color: var(--text-muted);
     font-size: .85rem;
-    background: rgba(8, 8, 10, .6);
+    background: rgba(8, 8, 10, .82);
+    backdrop-filter: blur(8px);
     border-top: 1px solid var(--panel-border);
 }
+
+.site-footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    min-height: 2.5rem;
+}
+
+.site-footer-copy { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.footer-social {
+    list-style: none;
+    display: flex;
+    gap: .15rem;
+    margin: 0 -.5rem 0 0;
+    padding: 0;
+}
+
+/* 2.5rem square: a comfortable tap target on phones around a 1.4rem icon. */
+.footer-social-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    color: var(--text);
+    transition: color .15s, background-color .15s;
+}
+
+.footer-social-link svg { width: 1.4rem; height: 1.4rem; }
+
+.footer-social-link:hover,
+.footer-social-link:focus-visible { color: var(--accent); background: rgba(255, 255, 255, .06); }
 
 /* ---- Toggle between sub-pages (Live Shows: Upcoming / Past) -------------- */
 .page-toggle {
@@ -290,3 +344,4 @@ body {
 
 .page-toggle-link:hover { color: var(--accent); }
 .page-toggle-link.active { background: var(--accent); color: #111; }
+

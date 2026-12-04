@@ -15,7 +15,6 @@ public static class PageKeys
     public const string Shop = "Shop";
     public const string ShopMusic = "ShopMusic";
     public const string ShopMerch = "ShopMerch";
-    public const string Social = "Social";
     public const string Contact = "Contact";
 }
 
@@ -72,7 +71,6 @@ public static class SiteMap
         new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, IsGroup: true),
         new(PageKeys.ShopMusic,    PageKeys.Shop, "/Shop/Music",    "Music",        51, HasEntries: true),
         new(PageKeys.ShopMerch,    PageKeys.Shop, "/Shop/Merch",    "Merch",        52, HasEntries: true),
-        new(PageKeys.Social,       null,          "/Social",        "Social Media", 60, HasEntries: true),
         new(PageKeys.Contact,      null,          "/Contact",       "Contact",      70, HasEntries: true),
     ];
 

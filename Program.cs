@@ -92,6 +92,7 @@ builder.Services.AddScoped<SiteContentService>();
 builder.Services.AddScoped<ContentAdminService>();
 builder.Services.AddScoped<EntryAdminService>();
 builder.Services.AddScoped<MediaService>();
+builder.Services.AddScoped<SocialLinkService>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<BandProvisioning>();
 

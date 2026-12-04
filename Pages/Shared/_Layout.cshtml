@@ -1,12 +1,26 @@
 ﻿@using System.Globalization
 @using BobSite.Localization
 @using BobSite.Services
+@using BobSite.Infrastructure
+@using Microsoft.AspNetCore.Authorization
 @using BobSite.Tenancy
 @inject SiteContentService SiteContent
+@inject SocialLinkService SocialLinks
 @inject ITenantContext TenantContext
+@inject IAuthorizationService Authorization
 @{
     var tenant = TenantContext.Current;
     var menu = await SiteContent.GetMenuAsync();
+    var socialLinks = await SocialLinks.GetVisibleAsync();
+
+    // Same check as the admin area itself: signed in as an admin of this band.
+    var isAdmin = User.Identity?.IsAuthenticated == true
+        && (await Authorization.AuthorizeAsync(User, SameBandRequirement.PolicyName)).Succeeded;
+    if (isAdmin)
+    {
+        // This page now differs per user: never let a browser or proxy hand it to anyone else.
+        Context.Response.Headers.CacheControl = "private, no-store";
+    }
     var culture = CultureInfo.CurrentUICulture.Name;
     var currentKey = ViewData["PageKey"] as string;
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
@@ -74,6 +88,12 @@
                             }
                         </ul>
 
+                        @if (isAdmin)
+                        {
+                            @* Only rendered for this band's signed-in admins; the admin area checks again on every request. *@
+                            <a class="nav-link admin-link" asp-area="Admin" asp-page="/Index">Admin</a>
+                        }
+
                         @if (tenant.Cultures.Count > 1)
                         {
                             <div class="dropdown nav-group lang-select">
@@ -103,8 +123,29 @@
         @RenderBody()
     </main>
 
+    @* Stays at the bottom of the screen on long pages, so the social icons are always in reach. *@
     <footer class="site-footer">
-        <div class="container">&copy; @DateTime.UtcNow.Year @tenant.Name</div>
+        <div class="container site-footer-inner">
+            <span class="site-footer-copy">&copy; @DateTime.UtcNow.Year @tenant.Name</span>
+            @if (socialLinks.Count > 0)
+            {
+                <ul class="footer-social" aria-label="@tenant.Name on social media">
+                    @foreach (var link in socialLinks)
+                    {
+                        <li>
+                            @* Addresses are checked against each platform's own domains (on save and here); icon markup is fixed in
+                               Site/SocialPlatforms.cs. A shown icon without an address yet links to the home page. *@
+                            <a class="footer-social-link" href="@(link.Url ?? Url.Content("~/"))"
+                               target="@(link.Url is null ? null : "_blank")" rel="@(link.Url is null ? null : "noopener noreferrer")"
+                               title="@link.Platform.Name" aria-label="@link.Platform.Name">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                                     stroke-linejoin="round" aria-hidden="true" focusable="false">@Html.Raw(link.Platform.Icon)</svg>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
     </footer>
 
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

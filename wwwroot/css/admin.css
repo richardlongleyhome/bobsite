@@ -187,3 +187,22 @@ body { background: #f4f5f7; }
 
 .entry-grid-heading { font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; color: #6c757d; margin-top: .75rem; }
 .entry-grid-heading:first-child { margin-top: 0; }
+
+.social-admin-icon { width: 1.4rem; height: 1.4rem; flex-shrink: 0; color: #495057; }
+
+/* Social media admin: one row per platform (tick box + address), stacked on phones. */
+.social-admin-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .4rem 1rem;
+    align-items: center;
+    padding: .6rem 0;
+    border-top: 1px solid #e9ecef;
+}
+.social-admin-row:first-of-type { border-top: 0; }
+.social-admin-show { margin: 0; }
+.social-admin-show .form-check-input { margin-top: .35rem; }
+
+@media (min-width: 768px) {
+    .social-admin-row { grid-template-columns: 14rem 1fr; }
+}

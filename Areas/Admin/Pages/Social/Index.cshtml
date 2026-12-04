@@ -1,0 +1,53 @@
+@page
+@model IndexModel
+@using BobSite.Services
+@using BobSite.Site
+@{
+    ViewData["Title"] = "Social media";
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<h1 class="h3 mb-3">Social media</h1>
+
+<div class="admin-card">
+    <p class="text-secondary small">
+        Ticked icons appear in the footer at the bottom of every page, and open your page on that site in a new tab.
+        An icon that's ticked but has no address yet links to your home page.
+    </p>
+    @if (Model.Errors.Count > 0)
+    {
+        <div class="alert alert-danger small">Nothing was saved. Check the addresses marked below.</div>
+    }
+    <form method="post">
+        @for (var i = 0; i < Model.Links.Count; i++)
+        {
+            var link = Model.Links[i];
+            if (!SocialPlatforms.TryGet(link.Platform, out var platform)) { continue; }
+            var error = Model.Errors.GetValueOrDefault(platform.Key);
+            <div class="social-admin-row">
+                <input type="hidden" name="Links[@i].Platform" value="@platform.Key" />
+                <div class="form-check social-admin-show">
+                    <input class="form-check-input" type="checkbox" id="show-@platform.Key" name="Links[@i].Show" value="true" checked="@link.Show" />
+                    <label class="form-check-label d-flex align-items-center gap-2" for="show-@platform.Key">
+                        <svg class="social-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">@Html.Raw(platform.Icon)</svg>
+                        Show @platform.Name
+                    </label>
+                    @* Unticked boxes aren't posted; this supplies "false" (the first value wins when ticked). *@
+                    <input type="hidden" name="Links[@i].Show" value="false" />
+                </div>
+                <div class="social-admin-url">
+                    <label class="visually-hidden" for="url-@platform.Key">@platform.Name address</label>
+                    <input type="url" class="form-control @(error is null ? "" : "is-invalid")" id="url-@platform.Key"
+                           name="Links[@i].Url" value="@link.Url" placeholder="@platform.Placeholder" maxlength="@SocialLinkService.UrlMaxLength" />
+                    @if (error is not null)
+                    {
+                        <div class="invalid-feedback">@error</div>
+                    }
+                </div>
+            </div>
+        }
+        <button type="submit" class="btn btn-primary mt-3">Save</button>
+    </form>
+</div>

@@ -516,6 +516,37 @@ namespace BobSite.Data.Migrations
                     b.ToTable("SitePages");
                 });
 
+            modelBuilder.Entity("BobSite.Data.Entities.SocialLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BandId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BandId", "Platform")
+                        .IsUnique();
+
+                    b.ToTable("SocialLinks");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -767,6 +798,15 @@ namespace BobSite.Data.Migrations
                 });
 
             modelBuilder.Entity("BobSite.Data.Entities.SitePage", b =>
+                {
+                    b.HasOne("BobSite.Data.Entities.Band", null)
+                        .WithMany()
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.SocialLink", b =>
                 {
                     b.HasOne("BobSite.Data.Entities.Band", null)
                         .WithMany()

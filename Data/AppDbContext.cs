@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<PageEntry> PageEntries => Set<PageEntry>();
     public DbSet<PageEntryText> PageEntryTexts => Set<PageEntryText>();
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+    public DbSet<SocialLink> SocialLinks => Set<SocialLink>();
     public DbSet<ShopLink> ShopLinks => Set<ShopLink>();
     public DbSet<ShopLinkTranslation> ShopLinkTranslations => Set<ShopLinkTranslation>();
     public DbSet<RegistrationInvite> RegistrationInvites => Set<RegistrationInvite>();
@@ -69,6 +70,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         {
             e.HasIndex(m => new { m.BandId, m.FileName }).IsUnique();
             e.HasOne<Band>().WithMany().HasForeignKey(m => m.BandId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SocialLink>(e =>
+        {
+            e.HasIndex(s => new { s.BandId, s.Platform }).IsUnique();
+            e.HasOne<Band>().WithMany().HasForeignKey(s => s.BandId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<ShopLink>(e =>
