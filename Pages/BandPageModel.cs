@@ -21,10 +21,15 @@ public abstract class BandPageModel(SiteContentService siteContent) : PageModel
     /// <summary>The page's entries (built with the admin page editor), sorted and filtered for display.</summary>
     public EntryListView Entries { get; private set; } = new([], false);
 
-    public async Task<IActionResult> OnGetAsync()
+    public async Task<IActionResult> OnGetAsync() =>
+        await LoadPageAsync() ? Page() : NotFound();
+
+    /// <summary>Loads the page for display (also used by pages with forms, after a post).</summary>
+    /// <returns>False if the band has switched the page off.</returns>
+    protected async Task<bool> LoadPageAsync()
     {
         if (!await SiteContent.IsEnabledAsync(PageKey))
-            return NotFound();
+            return false;
 
         PageText = await SiteContent.GetPageAsync(PageKey);
         Entries = await SiteContent.GetEntriesAsync(SiteMap.Get(PageKey));
@@ -32,7 +37,7 @@ public abstract class BandPageModel(SiteContentService siteContent) : PageModel
         ViewData["PageKey"] = PageKey;
 
         await LoadAsync();
-        return Page();
+        return true;
     }
 
     protected virtual Task LoadAsync() => Task.CompletedTask;

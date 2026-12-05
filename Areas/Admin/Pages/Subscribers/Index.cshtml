@@ -1,0 +1,73 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Mailing list";
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3">
+    <h1 class="h3">Mailing list</h1>
+    <span class="text-secondary small">People who signed up on the Subscribe page.</span>
+</div>
+
+<p class="text-secondary small">
+    Sending emails comes in a later phase. Until then, nobody has confirmed that an address is really theirs,
+    so the first email to each person should ask them to confirm.
+    The Subscribe page can be switched off, and given an introduction, under <a asp-page="/Index">Pages</a>.
+</p>
+
+@if (Model.Subscribers.Count == 0)
+{
+    <div class="admin-card"><p class="mb-0">Nobody has subscribed yet.</p></div>
+}
+else
+{
+    <div class="admin-card">
+        <strong>@Model.Subscribers.Count @(Model.Subscribers.Count == 1 ? "subscriber" : "subscribers")</strong>
+        <ul class="list-inline mb-0 mt-1 small">
+            @foreach (var (title, count) in Model.Totals)
+            {
+                <li class="list-inline-item">@title: @count</li>
+            }
+        </ul>
+    </div>
+
+    <div class="admin-card p-0">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Pages</th>
+                        <th>Language</th>
+                        <th>Signed up</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Subscribers)
+                    {
+                        <tr>
+                            <td>
+                                @s.Email
+                                @if (!s.Confirmed)
+                                {
+                                    <span class="badge text-bg-light border ms-1" title="Hasn't confirmed this address yet">unconfirmed</span>
+                                }
+                            </td>
+                            <td class="small">@string.Join(", ", s.PageKeys.Select(k => Model.PageTitles.GetValueOrDefault(k, k)))</td>
+                            <td>@s.Culture.ToUpperInvariant()</td>
+                            <td class="small text-nowrap">@s.SubscribedUtc.ToString("d MMM yyyy")</td>
+                            <td class="text-end">
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@s.Id" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Remove @s.Email from the mailing list?">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

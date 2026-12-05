@@ -28,6 +28,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<SocialLink> SocialLinks => Set<SocialLink>();
     public DbSet<ShopLink> ShopLinks => Set<ShopLink>();
     public DbSet<ShopLinkTranslation> ShopLinkTranslations => Set<ShopLinkTranslation>();
+    public DbSet<Subscriber> Subscribers => Set<Subscriber>();
+    public DbSet<SubscriberPage> SubscriberPages => Set<SubscriberPage>();
     public DbSet<RegistrationInvite> RegistrationInvites => Set<RegistrationInvite>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -86,6 +88,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         });
 
         builder.Entity<ShopLinkTranslation>().HasIndex(t => new { t.ShopLinkId, t.Culture }).IsUnique();
+
+        builder.Entity<Subscriber>(e =>
+        {
+            e.HasIndex(s => new { s.BandId, s.NormalizedEmail }).IsUnique();
+            e.HasOne<Band>().WithMany().HasForeignKey(s => s.BandId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(s => s.Pages).WithOne(p => p.Subscriber).HasForeignKey(p => p.SubscriberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SubscriberPage>(e =>
+        {
+            e.HasIndex(p => new { p.SubscriberId, p.PageKey }).IsUnique();
+            // Same band filter as its subscriber, so a direct query never sees another band's rows.
+            e.HasQueryFilter(p => p.Subscriber.BandId == CurrentBandId);
+        });
 
         builder.Entity<RegistrationInvite>(e =>
         {

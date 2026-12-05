@@ -80,3 +80,13 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IConfigurati
         return next(context);
     }
 }
+
+/// <summary>Names of the rate-limiting policies set up in Program.cs.</summary>
+public static class RateLimits
+{
+    /// <summary>Login, registration: slows down password and invite-code guessing.</summary>
+    public const string Auth = "auth";
+
+    /// <summary>Public forms such as Subscribe: limits form posts per visitor; viewing the page isn't limited.</summary>
+    public const string PublicForms = "public-forms";
+}

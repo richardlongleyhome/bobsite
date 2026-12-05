@@ -77,13 +77,18 @@ builder.Services.AddScoped<IAuthorizationHandler, SameBandHandler>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(SameBandRequirement.PolicyName, p => p.RequireAuthenticatedUser().AddRequirements(new SameBandRequirement()));
 
-// Slow down password guessing and invite-code guessing.
+// Slow down password guessing, invite-code guessing and form spam.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+    o.AddPolicy(RateLimits.Auth, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy(RateLimits.PublicForms, ctx => HttpMethods.IsPost(ctx.Request.Method)
+        ? RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) })
+        : RateLimitPartition.GetNoLimiter("get"));
 });
 
 // ---- Application services ----
@@ -93,6 +98,7 @@ builder.Services.AddScoped<ContentAdminService>();
 builder.Services.AddScoped<EntryAdminService>();
 builder.Services.AddScoped<MediaService>();
 builder.Services.AddScoped<SocialLinkService>();
+builder.Services.AddScoped<MailingListService>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<BandProvisioning>();
 

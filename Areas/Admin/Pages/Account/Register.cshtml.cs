@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using BobSite.Data;
 using BobSite.Data.Entities;
+using BobSite.Infrastructure;
 using BobSite.Services;
 using BobSite.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -15,7 +16,7 @@ namespace BobSite.Areas.Admin.Pages.Account;
 /// Hidden registration page. Only reachable with a valid, unused invite code for this band;
 /// anything else gets a plain 404 so the page's existence isn't revealed.
 /// </summary>
-[EnableRateLimiting("auth")]
+[EnableRateLimiting(RateLimits.Auth)]
 public class RegisterModel(
     AppDbContext db,
     InviteService invites,

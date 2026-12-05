@@ -345,3 +345,10 @@ body {
 .page-toggle-link:hover { color: var(--accent); }
 .page-toggle-link.active { background: var(--accent); color: #111; }
 
+
+/* ---- Subscribe (mailing list) ---- */
+.subscribe-panel { margin-top: 1.5rem; }
+.subscribe-email { max-width: 28rem; }
+.subscribe-done { margin: 0; font-size: 1.15rem; }
+/* Spam trap: off-screen rather than display:none, which some bots skip. */
+.hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

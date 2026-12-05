@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using BobSite.Data.Entities;
+using BobSite.Infrastructure;
 using BobSite.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace BobSite.Areas.Admin.Pages.Account;
 
-[EnableRateLimiting("auth")]
+[EnableRateLimiting(RateLimits.Auth)]
 public class LoginModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,

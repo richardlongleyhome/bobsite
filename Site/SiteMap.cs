@@ -16,6 +16,7 @@ public static class PageKeys
     public const string ShopMusic = "ShopMusic";
     public const string ShopMerch = "ShopMerch";
     public const string Contact = "Contact";
+    public const string Subscribe = "Subscribe";
 }
 
 /// <param name="Key">Stable identifier stored in the database.</param>
@@ -30,6 +31,7 @@ public static class PageKeys
 /// <param name="ShowsExpired">Shows only expired entries (Past shows), rather than only current ones.</param>
 /// <param name="FixedSort">The order can't be changed in the admin (gigs: each view below has its own fixed order).</param>
 /// <param name="ChildrenAsToggle">In the menu the group is one link; its sub-pages are a toggle at the top of the page.</param>
+/// <param name="Subscribable">Offered on the Subscribe page, for pages with entries (not Home, Contact or Subscribe itself).</param>
 public sealed record PageDefinition(
     string Key,
     string? ParentKey,
@@ -43,7 +45,8 @@ public sealed record PageDefinition(
     string? EntriesFrom = null,
     bool ShowsExpired = false,
     bool FixedSort = false,
-    bool ChildrenAsToggle = false)
+    bool ChildrenAsToggle = false,
+    bool Subscribable = true)
 {
     /// <summary>The page whose entries this page displays, or null if it shows none.</summary>
     public string? EntryListKey => HasEntries ? Key : EntriesFrom;
@@ -58,7 +61,7 @@ public static class SiteMap
 {
     public static readonly IReadOnlyList<PageDefinition> All =
     [
-        new(PageKeys.Home,         null,          "/Index",         "Home",         0, CanDisable: false, HasEntries: true),
+        new(PageKeys.Home,         null,          "/Index",         "Home",         0, CanDisable: false, HasEntries: true, Subscribable: false),
         new(PageKeys.News,         null,          "/News",          "News",         5, HasEntries: true, DefaultSort: EntrySortMode.PostedNewestFirst),
         // Gigs are edited once, on the Live Shows group. Each gig's expiry date (the gig date, or the end of a tour)
         // puts it under Upcoming (soonest first) or, once it has passed, under Past (most recent first).
@@ -71,7 +74,9 @@ public static class SiteMap
         new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, IsGroup: true),
         new(PageKeys.ShopMusic,    PageKeys.Shop, "/Shop/Music",    "Music",        51, HasEntries: true),
         new(PageKeys.ShopMerch,    PageKeys.Shop, "/Shop/Merch",    "Merch",        52, HasEntries: true),
-        new(PageKeys.Contact,      null,          "/Contact",       "Contact",      70, HasEntries: true),
+        new(PageKeys.Contact,      null,          "/Contact",       "Contact",      70, HasEntries: true, Subscribable: false),
+        // The mailing list sign-up. Its entries are an introduction above the form.
+        new(PageKeys.Subscribe,    null,          "/Subscribe",     "Subscribe",    80, HasEntries: true, Subscribable: false),
     ];
 
     private static readonly Dictionary<string, PageDefinition> ByKey = All.ToDictionary(p => p.Key);

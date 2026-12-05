@@ -124,6 +124,22 @@ signing in as an admin of that band; anyone else, including someone who just typ
 page. Signed-in admins also see an "Admin" link at the end of the site menu; nobody else does, and pages showing it are
 sent with `Cache-Control: private, no-store` so they are never cached for another visitor. With development auto-login
 on, every visitor on localhost is signed in as the admin, so set `DevSite:AutoLogin` to false to see the site as the public will.
+The admin's "View site" link opens the site in the same tab, so the two links move back and forth between them. Only admins
+sign in; there are no visitor accounts.
+
+## Mailing list (Subscribe page)
+
+The Subscribe page (`/subscribe`, in the menu, can be switched off like any other page) lets visitors tick the pages they
+want to hear about and give their email address. The choices are every switched-on page that has entries, except Home and Contact (Live Shows counts
+once, for all gigs), with titles in the visitor's language; the page's own entries are an introduction above the form.
+Subscribers are stored per band with the language they signed up in, and are listed in Admin → Mailing list, where they
+can be removed. **Sending emails is a later phase.** Until then no address is confirmed: the first email to each person should
+ask them to confirm (double opt-in), and every email will need an unsubscribe link.
+
+Sign-up for an address already on the list adds the newly ticked pages and never removes any, and the thank-you message is
+the same either way, so the form can't be used to change or discover someone else's subscription. Posts are rate-limited
+(5 per 10 minutes per IP, page views aren't limited), and a hidden spam-trap field quietly drops bot posts. The form's labels
+are in English for now; translating fixed text like this is a later item.
 
 ## Page editor status (December 2026)
 
@@ -131,4 +147,5 @@ Done: entries made of rows of 1–3 text/picture items in five layouts, text for
 per-language text with auto-translation, manual or date ordering, expiry dates (Upcoming/Past for gigs), the entries grid, and the new News page.
 
 Next phases: page-specific features (music players, gallery, contact form), embeds (YouTube, Spotify),
-unused-picture clean-up, background image upload, password change/reset, optional 2FA.
+unused-picture clean-up, background image upload, password change/reset, optional 2FA. Mailing list: sending emails
+(confirmation, notifications of new entries, unsubscribe link), and translating the Subscribe form's labels.
