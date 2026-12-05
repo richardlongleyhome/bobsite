@@ -26,6 +26,12 @@ public class Band
     [MaxLength(500)]
     public string? BackgroundPortrait { get; set; }
 
+    /// <summary>How dark the black layer over the background is, in percent (see <see cref="Infrastructure.BackgroundImage"/>).</summary>
+    public int BackgroundDarkness { get; set; } = Infrastructure.BackgroundImage.DefaultDarkness;
+
+    /// <summary>Which part of the picture stays in view when the screen crops it: 0 = top, 50 = middle, 100 = bottom.</summary>
+    public int BackgroundFocus { get; set; } = Infrastructure.BackgroundImage.DefaultFocus;
+
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

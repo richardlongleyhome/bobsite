@@ -8,7 +8,9 @@ public sealed record TenantInfo(
     string DefaultCulture,
     IReadOnlyList<string> Cultures,
     string? BackgroundLandscape,
-    string? BackgroundPortrait);
+    string? BackgroundPortrait,
+    int BackgroundDarkness,
+    int BackgroundFocus);
 
 /// <summary>The band for the current request. Scoped; set by <see cref="TenantResolutionMiddleware"/>.</summary>
 public interface ITenantContext

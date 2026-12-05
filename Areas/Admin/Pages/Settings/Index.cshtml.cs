@@ -4,6 +4,7 @@ using BobSite.Data;
 using BobSite.Data.Entities;
 using BobSite.Infrastructure;
 using BobSite.Services;
+using BobSite.Services.Media;
 using BobSite.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BobSite.Areas.Admin.Pages.Settings;
 
-public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tenantStore) : PageModel
+public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tenantStore, MediaService media, ILogger<IndexModel> logger) : PageModel
 {
     [BindProperty]
     public GeneralInput General { get; set; } = new();
@@ -31,12 +32,6 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
     {
         [Required, StringLength(200), Display(Name = "Band name")]
         public string Name { get; set; } = "";
-
-        [StringLength(500), Display(Name = "Landscape background (desktop / tablet)")]
-        public string? BackgroundLandscape { get; set; }
-
-        [StringLength(500), Display(Name = "Portrait background (phone)")]
-        public string? BackgroundPortrait { get; set; }
     }
 
     public async Task<IActionResult> OnGetAsync()
@@ -45,8 +40,6 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
         General = new GeneralInput
         {
             Name = Band.Name,
-            BackgroundLandscape = Band.BackgroundLandscape,
-            BackgroundPortrait = Band.BackgroundPortrait,
         };
         return Page();
     }
@@ -55,19 +48,48 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
     {
         await LoadAsync();
 
-        if (!string.IsNullOrWhiteSpace(General.BackgroundLandscape) && !BackgroundImage.IsValid(General.BackgroundLandscape.Trim()))
-            ModelState.AddModelError("General.BackgroundLandscape", "Use a site path like /bands/" + Band.Slug + "/bg-landscape.jpg or an https:// URL.");
-        if (!string.IsNullOrWhiteSpace(General.BackgroundPortrait) && !BackgroundImage.IsValid(General.BackgroundPortrait.Trim()))
-            ModelState.AddModelError("General.BackgroundPortrait", "Use a site path like /bands/" + Band.Slug + "/bg-portrait.jpg or an https:// URL.");
         if (!ModelState.IsValid) return Page();
 
         Band.Name = ContentSanitizer.CleanText(General.Name, 200);
-        Band.BackgroundLandscape = NullIfEmpty(General.BackgroundLandscape);
-        Band.BackgroundPortrait = NullIfEmpty(General.BackgroundPortrait);
         await db.SaveChangesAsync();
         tenantStore.Invalidate();
 
         StatusMessage = "Settings saved.";
+        return RedirectToPage();
+    }
+
+    /// <summary>
+    /// Background pictures, the darkness of the black layer over them, and which part stays in view when cropped. The main picture is used on every
+    /// screen; the phone picture, if there is one, replaces it on screens taller than they are wide.
+    /// A new file replaces the current picture; "remove" clears it. Files are resized in the browser first.
+    /// </summary>
+    public async Task<IActionResult> OnPostBackgroundAsync(IFormFile? mainPicture, IFormFile? phonePicture,
+        bool removeMain, bool removePhone, int darkness, int focus)
+    {
+        await LoadAsync();
+        try
+        {
+            if (removeMain) Band.BackgroundLandscape = null;
+            if (removePhone) Band.BackgroundPortrait = null;
+            if (mainPicture is { Length: > 0 })
+                Band.BackgroundLandscape = MediaService.UrlFor((await media.SaveAsync(mainPicture, 0, 0, HttpContext.RequestAborted)).FileName);
+            if (phonePicture is { Length: > 0 })
+                Band.BackgroundPortrait = MediaService.UrlFor((await media.SaveAsync(phonePicture, 0, 0, HttpContext.RequestAborted)).FileName);
+        }
+        catch (InvalidDataException ex)
+        {
+            // The file wasn't a picture we accept, or was too big: say so, and change nothing.
+            logger.LogInformation("Background upload refused: {Reason}", ex.Message);
+            StatusMessage = "Error: " + ex.Message;
+            return RedirectToPage();
+        }
+
+        Band.BackgroundDarkness = Math.Clamp(darkness, BackgroundImage.MinDarkness, BackgroundImage.MaxDarkness);
+        Band.BackgroundFocus = BackgroundImage.FocusOptions.Any(o => o.Value == focus) ? focus : BackgroundImage.DefaultFocus;
+        await db.SaveChangesAsync();
+        tenantStore.Invalidate();
+
+        StatusMessage = "Background saved.";
         return RedirectToPage();
     }
 
@@ -171,6 +193,4 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
             .Select(c => new SelectListItem($"{c.EnglishName} ({c.Name})", c.Name))
             .ToList();
     }
-
-    private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

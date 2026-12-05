@@ -104,6 +104,12 @@ namespace BobSite.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("BackgroundDarkness")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BackgroundFocus")
+                        .HasColumnType("int");
+
                     b.Property<string>("BackgroundLandscape")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");

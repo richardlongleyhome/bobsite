@@ -206,3 +206,19 @@ body { background: #f4f5f7; }
 @media (min-width: 768px) {
     .social-admin-row { grid-template-columns: 14rem 1fr; }
 }
+
+/* ---- Settings: background previews ---- */
+.bg-preview {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    max-height: 220px;
+    border-radius: .4rem;
+    background: #0d0d10 center / cover no-repeat;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.bg-preview-text { color: #fff; font-weight: 700; font-size: 1.4rem; letter-spacing: .04em; text-transform: uppercase; }
+.bg-preview-empty { position: absolute; bottom: .4rem; right: .6rem; color: #9a9aa5; font-size: .8rem; }
+.bg-darkness { max-width: 28rem; }

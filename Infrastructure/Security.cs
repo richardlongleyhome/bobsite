@@ -57,7 +57,9 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IConfigurati
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         headers["Content-Security-Policy"] =
             "default-src 'self'; " +
-            "img-src 'self' https: data:; " +
+            // blob: lets the admin open a chosen picture in the browser to resize it before upload
+            // (page editor, background). Only this site's own scripts can create blob: addresses.
+            "img-src 'self' https: data: blob:; " +
             "style-src 'self'; " +
             // Inline style *attributes* carry the page editor's text colour/font/size. The sanitiser only
             // keeps those exact properties and values, and <style> elements stay blocked (style-src-elem).

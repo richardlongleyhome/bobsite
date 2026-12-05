@@ -37,8 +37,8 @@ each band's site as entirely separate.
 |---|---|---|---|
 | 2.1 | Responsive: works on PC, tablet and phone | Done | |
 | 2.2 | Layout is optimal on each type of device, not a compromise | Done | Desktop/tablet: inline menu bar with dropdowns. Phone: full-height slide-in menu with every page listed (no nested taps). |
-| 2.3 | Background is a darkened image | Done | A dark overlay is applied automatically over the band's image. |
-| 2.4 | Landscape background image for desktop/tablet, portrait image for phone | Done (images pending) | Chosen by screen orientation. Paths are set per band in Admin → Settings. **Images to be supplied by the owner.** Until then a dark gradient is shown. |
+| 2.3 | Background is a darkened image | Done | A black layer always covers the band's picture. Its darkness is set per band (50–90%, default 70%) in Admin → Settings. |
+| 2.4 | Landscape background image for desktop/tablet, portrait image for phone | Done | Uploaded per band in Admin → Settings → Background. *5 Dec 2026:* one picture for all screens for now (Rumkicks: a live photo); an optional phone picture replaces it on screens taller than they are wide. "Keep in view" (top / middle / bottom) chooses which part of a tall picture stays visible on wide screens (Rumkicks: top, for the face). Until a picture is set, a dark gradient is shown. |
 
 ## 3. Pages and menu
 
@@ -101,7 +101,7 @@ that (e.g. a contact form) is added in later phases.
 |---|---|---|---|
 | 7.1 | Phased build | In progress | **Phase 1 (basic framework): done, 1 December 2026.** **Page editor (section 8): done, 4 December 2026.** |
 | 7.2 | Page functionality added in later phases | Planned | |
-| 7.3 | Background images supplied later by the owner | Pending | |
+| 7.3 | Background images supplied later by the owner | In progress | First picture supplied 5 Dec 2026, for Rumkicks. |
 
 ## 8. Page editor
 
@@ -158,7 +158,6 @@ These weren't specified in the outline. Each can be revisited.
 - Embeds in entries (YouTube, Spotify, Bandcamp players)
 - Clean-up of pictures no longer used by any entry; a picture library to reuse uploads
 - Web fonts (would need adding to the site, as the security policy only allows local fonts)
-- Background image upload in admin
 - Password change and reset; optional two-factor authentication
 - Menu reordering in admin
 - Admin UI in languages other than English

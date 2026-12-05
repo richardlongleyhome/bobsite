@@ -127,6 +127,15 @@ on, every visitor on localhost is signed in as the admin, so set `DevSite:AutoLo
 The admin's "View site" link opens the site in the same tab, so the two links move back and forth between them. Only admins
 sign in; there are no visitor accounts.
 
+## Background picture
+
+Set per band in Admin → Settings → Background: one picture used on every screen, and optionally a different one for phones
+(used on screens taller than they are wide). A black layer always covers it so white text stays readable; its darkness is
+a slider from 50% (the lightest allowed) to 90%, default 70%. "Keep in view" (top / middle / bottom) chooses which part of a tall
+picture stays visible when a wide screen crops it. Chosen pictures are resized in the browser (longest side at most
+2560 px, JPEG) and stripped of camera data before upload, then stored like page editor pictures. `/band.css` gives each band
+its pictures and darkness as CSS variables, so the security policy needs no inline styles.
+
 ## Mailing list (Subscribe page)
 
 The Subscribe page (`/subscribe`, in the menu, can be switched off like any other page) lets visitors tick the pages they
@@ -147,5 +156,5 @@ Done: entries made of rows of 1–3 text/picture items in five layouts, text for
 per-language text with auto-translation, manual or date ordering, expiry dates (Upcoming/Past for gigs), the entries grid, and the new News page.
 
 Next phases: page-specific features (music players, gallery, contact form), embeds (YouTube, Spotify),
-unused-picture clean-up, background image upload, password change/reset, optional 2FA. Mailing list: sending emails
+unused-picture clean-up, password change/reset, optional 2FA. Mailing list: sending emails
 (confirmation, notifications of new entries, unsubscribe link), and translating the Subscribe form's labels.

@@ -1,6 +1,7 @@
 @page
 @model IndexModel
 @using System.Globalization
+@using BobSite.Infrastructure
 @{
     ViewData["Title"] = "Settings";
 }
@@ -18,23 +19,69 @@
             <input asp-for="General.Name" class="form-control" />
             <span asp-validation-for="General.Name" class="text-danger small"></span>
         </div>
-        <div class="row g-3 mb-3">
-            <div class="col-md-6">
-                <label asp-for="General.BackgroundLandscape" class="form-label"></label>
-                <input asp-for="General.BackgroundLandscape" class="form-control" placeholder="/bands/@Model.Band.Slug/bg-landscape.jpg" />
-                <span asp-validation-for="General.BackgroundLandscape" class="text-danger small"></span>
-            </div>
-            <div class="col-md-6">
-                <label asp-for="General.BackgroundPortrait" class="form-label"></label>
-                <input asp-for="General.BackgroundPortrait" class="form-control" placeholder="/bands/@Model.Band.Slug/bg-portrait.jpg" />
-                <span asp-validation-for="General.BackgroundPortrait" class="text-danger small"></span>
-            </div>
-            <div class="col-12 form-text mt-1">
-                Images are darkened automatically. Put files in <code>wwwroot/bands/@Model.Band.Slug/</code> (image upload comes in a later phase).
-                Suggested sizes: landscape 2560&times;1440, portrait 1080&times;1920.
-            </div>
-        </div>
         <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+</div>
+
+<div class="admin-card">
+    <h2 class="h5">Background</h2>
+    <p class="text-secondary small">
+        Shown behind every page, with a black layer over it so white text always stands out.
+        Pictures are made smaller and stripped of camera details (such as location) before they're uploaded;
+        the file on your computer isn't changed.
+    </p>
+    @* The browser resizes chosen files before this form is posted (js/background-settings.js). *@
+    <form method="post" asp-page-handler="Background" enctype="multipart/form-data" id="background-form">
+        <div class="row g-4 mb-3">
+            @foreach (var (name, label, help, current) in new[]
+            {
+                ("main", "Background picture", "Used on all screens.", Model.Band.BackgroundLandscape),
+                ("phone", "Different picture for phones (optional)", "Replaces the one above on screens taller than they are wide.", Model.Band.BackgroundPortrait),
+            })
+            {
+                var hasPicture = BackgroundImage.IsValid(current);
+                <div class="col-md-6">
+                    <label class="form-label" for="@(name)Picture">@label</label>
+                    <div class="bg-preview mb-2" data-bg-preview="@name" data-current="@(hasPicture ? current : null)">
+                        <span class="bg-preview-text">@Model.Band.Name</span>
+                        @if (!hasPicture)
+                        {
+                            <span class="bg-preview-empty">No picture</span>
+                        }
+                    </div>
+                    <input type="file" class="form-control" id="@(name)Picture" name="@(name)Picture"
+                           accept="image/jpeg,image/png,image/webp" data-bg-input="@name" />
+                    <div class="form-text">@help</div>
+                    @if (hasPicture)
+                    {
+                        <div class="form-check mt-1">
+                            <input class="form-check-input" type="checkbox" name="remove@(char.ToUpperInvariant(name[0]) + name[1..])" value="true" id="remove-@name" />
+                            <label class="form-check-label small" for="remove-@name">Remove this picture</label>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        <div class="mb-3 bg-darkness">
+            <label for="darkness" class="form-label">Darkness of the black layer: <output id="darkness-value" for="darkness">@Model.Band.BackgroundDarkness%</output></label>
+            <input type="range" class="form-range" id="darkness" name="darkness" min="@BackgroundImage.MinDarkness" max="@BackgroundImage.MaxDarkness" step="5"
+                   value="@Model.Band.BackgroundDarkness" />
+            <div class="form-text">@BackgroundImage.MinDarkness% is the lightest that keeps white text easy to read.</div>
+        </div>
+        <fieldset class="mb-3">
+            <legend class="form-label fs-6 mb-1">Keep in view</legend>
+            @foreach (var (value, label) in BackgroundImage.FocusOptions)
+            {
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="focus" id="focus-@value" value="@value"
+                           checked="@(Model.Band.BackgroundFocus == value)" />
+                    <label class="form-check-label" for="focus-@value">@label</label>
+                </div>
+            }
+            <div class="form-text">A tall picture is cropped top and bottom on wide screens: choose the part to keep, such as the top for a face.</div>
+        </fieldset>
+        <button type="submit" class="btn btn-primary">Save background</button>
+        <span class="small text-secondary ms-2" id="background-status" role="status"></span>
     </form>
 </div>
 
@@ -104,4 +151,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/background-settings.js" asp-append-version="true"></script>
 }
