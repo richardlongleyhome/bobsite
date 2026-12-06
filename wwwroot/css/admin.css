@@ -90,6 +90,7 @@ body { background: #f4f5f7; }
 .ee { background: #fff; border: 1px solid #e3e5e8; border-radius: .5rem; padding: 0 0 1rem; }
 .ee-tabs { padding: .5rem .75rem 0; background: #f8f9fa; border-radius: .5rem .5rem 0 0; }
 
+/* The formatting toolbar sits inside the row being edited and stays in view (under the action bar) while it scrolls. */
 .ee-toolbar {
     position: sticky;
     top: 3.6rem;
@@ -97,9 +98,13 @@ body { background: #f4f5f7; }
     display: flex;
     flex-wrap: wrap;
     gap: .35rem .75rem;
-    padding: .5rem .75rem;
+    padding: .4rem .5rem;
+    margin-bottom: .5rem;
     background: #fff;
-    border-bottom: 1px solid #e3e5e8;
+    border: 1px solid #e3e5e8;
+    border-radius: .3rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .08);
+    cursor: default;
     transition: box-shadow .2s;
 }
 
@@ -107,20 +112,42 @@ body { background: #f4f5f7; }
 .ee-tb-group { display: flex; gap: .2rem; align-items: center; }
 .ee-tb-group .form-select { width: auto; }
 
-.ee-color { position: relative; display: inline-flex; align-items: center; }
+/* Text colour: preset swatches, "Default colour", and any colour via the browser picker. */
 .ee-color-a { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; }
-.ee-color input[type=color] { width: 1.6rem; height: 1.4rem; padding: 0; border: 0; margin-left: .25rem; background: none; cursor: pointer; }
+.ee-color-menu { padding: .5rem; min-width: 0; }
+.ee-swatches { display: grid; grid-template-columns: repeat(6, 1.75rem); gap: .3rem; }
+.ee-swatch { width: 1.75rem; height: 1.75rem; padding: 0; border: 1px solid rgba(0, 0, 0, .25); border-radius: .25rem; }
+.ee-swatch:hover, .ee-swatch:focus-visible { outline: 2px solid #0d6efd; outline-offset: 1px; }
+.ee-color-custom { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .875rem; cursor: pointer; }
+.ee-color-custom input[type=color] { width: 2rem; height: 1.6rem; padding: 0; border: 1px solid #ced4da; border-radius: .2rem; background: none; cursor: pointer; }
 
 .ee-rows { padding: .75rem; display: grid; gap: .75rem; }
 
+/* One row is edited at a time. The others are dimmed and slightly smaller; clicking one selects it. */
 .ee-row {
     border: 1px dashed #ced4da;
     border-radius: .4rem;
     padding: .5rem;
     cursor: pointer;
+    opacity: .6;
+    transform: scale(.96);
+    transform-origin: center top;
+    transition: opacity .15s, transform .15s;
+}
+.ee-row:hover { opacity: .85; }
+.ee-row:only-child { opacity: 1; transform: none; }
+
+.ee-row.is-selected {
+    border: 2px solid #0d6efd;
+    padding: calc(.5rem - 1px);
+    cursor: default;
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 4px rgba(13, 110, 253, .12);
 }
 
-.ee-row.is-selected { border: 2px solid #0d6efd; padding: calc(.5rem - 1px); cursor: default; }
+.ee-row-hint { font-size: .8rem; color: #6c757d; margin-bottom: .35rem; }
+.ee-row.is-selected .ee-row-hint { display: none; }
 
 .ee-row-tools { display: none; flex-wrap: wrap; gap: .3rem; align-items: center; margin-bottom: .5rem; }
 .ee-row.is-selected .ee-row-tools { display: flex; }
@@ -140,11 +167,13 @@ body { background: #f4f5f7; }
 .ee-item-empty { align-items: center; justify-content: center; }
 .ee-empty-choice { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 
+/* Text boxes use the public site's dark panel colours, so text colours look as they will on the site. */
 .ee-text {
     min-height: 4rem;
     padding: .5rem .6rem;
-    background: #fff;
-    border: 1px solid #ced4da;
+    background: #1b1b20;
+    color: #ecebe8;
+    border: 1px solid #3a3a42;
     border-radius: .25rem;
     line-height: 1.6;
     cursor: text;
@@ -152,7 +181,8 @@ body { background: #f4f5f7; }
 }
 
 .ee-text:focus { outline: 0; border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .2); }
-.ee-text:empty::before { content: attr(data-placeholder); color: #adb5bd; }
+.ee-text:empty::before { content: attr(data-placeholder); color: #8a8a93; }
+.ee-text a { color: #e8b04a; }
 .ee-text > :last-child { margin-bottom: 0; }
 .ee-text img { max-width: 100%; }
 

@@ -18,22 +18,23 @@
     </ol>
 </nav>
 
+@* Outside the form so it stays at the top of the screen for the whole editor; the buttons submit the form by its id. *@
+<div class="ee-actionbar">
+    <h1 class="h4 mb-0 me-auto">@(Model.IsNew ? "New entry" : "Edit entry") <small class="text-secondary">&middot; @Model.Definition.DefaultTitle</small></h1>
+    <a class="btn btn-outline-secondary" asp-page="/Content/Edit" asp-route-key="@Model.Key" data-leave>Back</a>
+    @if (Model.HasOtherLanguages)
+    {
+        <button type="submit" form="entry-form" name="Command" value="translate" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                title="Save, then replace the other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
+            Save &amp; auto-translate
+        </button>
+    }
+    <button type="submit" form="entry-form" name="Command" value="save" class="btn btn-primary">Save</button>
+</div>
+
 <form method="post" asp-page-handler="Save" asp-route-key="@Model.Key" asp-route-id="@Model.Id" id="entry-form">
     <input type="hidden" name="EditorJson" id="editor-json" />
     <input type="hidden" name="Lang" id="editor-lang" value="@Model.Lang" />
-
-    <div class="ee-actionbar">
-        <h1 class="h4 mb-0 me-auto">@(Model.IsNew ? "New entry" : "Edit entry") <small class="text-secondary">&middot; @Model.Definition.DefaultTitle</small></h1>
-        <a class="btn btn-outline-secondary" asp-page="/Content/Edit" asp-route-key="@Model.Key" data-leave>Back</a>
-        @if (Model.HasOtherLanguages)
-        {
-            <button type="submit" name="Command" value="translate" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
-                    title="Save, then replace the other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
-                Save &amp; auto-translate
-            </button>
-        }
-        <button type="submit" name="Command" value="save" class="btn btn-primary">Save</button>
-    </div>
 
     @if (Model.IsGigList)
     {

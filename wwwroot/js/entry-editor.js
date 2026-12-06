@@ -20,12 +20,19 @@
     ];
     const CSS_NAME = { one: 'one', halves: 'halves', thirdTwoThirds: 'third-twothirds', twoThirdsThird: 'twothirds-third', thirds: 'thirds' };
     const MARKER = 'bobsite-format-marker';
+    // Preset text colours, chosen to read well on the site's dark panels. "More colours…" allows any colour.
+    const COLOURS = [
+        ['#ffffff', 'White'], ['#cfcfcf', 'Light grey'], ['#8a8a8a', 'Grey'], ['#444444', 'Dark grey'], ['#000000', 'Black'], ['#8b5a2b', 'Brown'],
+        ['#e53935', 'Red'], ['#9b1c1c', 'Dark red'], ['#ff8c1a', 'Orange'], ['#e8b04a', 'Gold'], ['#ffd93b', 'Yellow'], ['#b5e550', 'Lime'],
+        ['#3cb44b', 'Green'], ['#1fb5a8', 'Teal'], ['#6ec6ff', 'Sky blue'], ['#2f7de1', 'Blue'], ['#9c4dcc', 'Purple'], ['#ff6fae', 'Pink'],
+    ];
 
     const state = {
         layout: data.layout && Array.isArray(data.layout.rows) ? data.layout : { rows: [] },
         texts: data.texts || {},
         lang: data.lang || data.source,
         selectedRow: null,
+        lastColour: '#e8b04a',
         dirty: false,
     };
     data.cultures.forEach(c => { if (!state.texts[c.code]) state.texts[c.code] = {}; });
@@ -91,7 +98,10 @@
     // ---- rendering -----------------------------------------------------------
     function render() {
         const scrollY = window.scrollY;
-        root.replaceChildren(renderTabs(), renderToolbar(), renderRows(), renderFooter());
+        root.replaceChildren(renderTabs(), renderRows(), renderFooter());
+        // One row is edited at a time: the formatting toolbar sits in that row.
+        if (!findRow(state.selectedRow)) state.selectedRow = state.layout.rows[0].id;
+        placeToolbar(renderToolbar());
         window.scrollTo(0, scrollY);
         document.getElementById('editor-lang').value = state.lang;
     }
@@ -123,9 +133,21 @@
         const size = el('select', { class: 'form-select form-select-sm', 'data-cmd': 'size', 'aria-label': 'Text size', title: 'Text size' },
             el('option', { value: '', text: 'Size…' }),
             ...data.sizes.map(s => el('option', { value: s.value, text: s.name })));
-        const color = el('label', { class: 'btn btn-sm btn-light ee-color', title: 'Text colour' },
-            el('span', { class: 'ee-color-a', text: 'A' }),
-            el('input', { type: 'color', 'data-cmd': 'color', value: '#e8b04a', 'aria-label': 'Text colour' }));
+        const swatches = el('div', { class: 'ee-swatches' }, ...COLOURS.map(([value, name]) => {
+            const b = el('button', { type: 'button', class: 'ee-swatch', 'data-color': value, title: name, 'aria-label': name });
+            b.style.backgroundColor = value;
+            return b;
+        }));
+        const colourA = el('span', { class: 'ee-color-a', text: 'A' });
+        colourA.style.textDecorationColor = state.lastColour;
+        const color = el('div', { class: 'dropdown ee-color' },
+            el('button', { type: 'button', class: 'btn btn-sm btn-light dropdown-toggle', 'data-bs-toggle': 'dropdown', 'data-bs-auto-close': 'outside', 'aria-expanded': 'false', title: 'Text colour', 'aria-label': 'Text colour' }, colourA),
+            el('div', { class: 'dropdown-menu ee-color-menu' },
+                swatches,
+                el('button', { type: 'button', class: 'btn btn-sm btn-light w-100 mt-2', 'data-color': '', text: 'Default colour' }),
+                el('label', { class: 'ee-color-custom mt-2' },
+                    el('span', { text: 'More colours…' }),
+                    el('input', { type: 'color', 'data-cmd': 'color', value: state.lastColour, 'aria-label': 'Choose any colour' }))));
 
         const btn = (cmd, label, title, extra) => el('button', { type: 'button', class: 'btn btn-sm btn-light' + (extra || ''), 'data-cmd': cmd, title, 'aria-label': title, html: label });
         bar.append(
@@ -151,8 +173,9 @@
     }
 
     function renderRow(row, index, total) {
-        const selected = isSource() && row.id === state.selectedRow;
+        const selected = row.id === state.selectedRow;
         const div = el('div', { class: 'ee-row' + (selected ? ' is-selected' : ''), 'data-row': row.id });
+        if (total > 1) div.append(el('div', { class: 'ee-row-hint', text: 'Row ' + (index + 1) + ' · click to edit' }));
 
         if (isSource()) {
             const f = formatOf(row.format);
@@ -236,7 +259,7 @@
         if (isSource()) {
             foot.append(
                 el('button', { type: 'button', class: 'btn btn-outline-primary', 'data-act': 'row-add', text: '+ Add row' }),
-                el('span', { class: 'form-text ms-2', text: 'Click a row to change its layout, move it or remove it.' }));
+                el('span', { class: 'form-text ms-2', text: 'Rows make up this one entry and show together in one panel. For a separate item (such as another news story), go Back and add a new entry.' }));
         } else {
             foot.append(el('span', { class: 'form-text', text: 'Rows and pictures are shared by all languages; change them on the ' + nameOf(data.source) + ' tab. Only the text is translated.' }));
             if (data.canTranslate) {
@@ -255,7 +278,7 @@
         const target = e.target.closest('[data-act]');
         const rowEl = e.target.closest('[data-row]');
 
-        if (rowEl && isSource() && rowEl.dataset.row !== state.selectedRow) selectRow(rowEl.dataset.row);
+        if (rowEl && rowEl.dataset.row !== state.selectedRow) selectRow(rowEl.dataset.row);
         if (!target) return;
 
         const row = rowEl ? findRow(rowEl.dataset.row) : null;
@@ -321,15 +344,26 @@
     // Keyboard users select a row by tabbing into it.
     root.addEventListener('focusin', e => {
         const rowEl = e.target.closest('[data-row]');
-        if (rowEl && isSource() && rowEl.dataset.row !== state.selectedRow && !e.target.closest('.ee-row-tools')) {
+        if (rowEl && rowEl.dataset.row !== state.selectedRow && !e.target.closest('.ee-row-tools')) {
             selectRow(rowEl.dataset.row);
         }
     });
 
     function selectRow(id) {
         state.selectedRow = id;
-        // The row tools are shown for the selected row by CSS.
+        // The row tools are shown for the selected row by CSS; the toolbar is moved into it
+        // (moving the element, rather than re-rendering, keeps the cursor where it was clicked).
         root.querySelectorAll('.ee-row').forEach(r => r.classList.toggle('is-selected', r.dataset.row === id));
+        const bar = root.querySelector('.ee-toolbar');
+        if (bar) {
+            closeColourMenu();
+            placeToolbar(bar);
+        }
+    }
+
+    function placeToolbar(bar) {
+        const rowEl = root.querySelector('[data-row="' + state.selectedRow + '"]');
+        if (rowEl) rowEl.querySelector('.ee-grid').before(bar);
     }
 
     function setFormat(row, formatId) {
@@ -363,7 +397,8 @@
     });
 
     function restoreSelection() {
-        if (!activeArea || !document.body.contains(activeArea)) return false;
+        // Only text in the row being edited: the toolbar belongs to that row.
+        if (!activeArea || !document.body.contains(activeArea) || !activeArea.closest('.ee-row.is-selected')) return false;
         activeArea.focus();
         if (savedRange) {
             const sel = window.getSelection();
@@ -406,6 +441,29 @@
         if (e.target.closest('.ee-toolbar button')) e.preventDefault();
     });
 
+    // Colour menu: a preset swatch, or "Default colour" (removes the colour).
+    root.addEventListener('click', e => {
+        const sw = e.target.closest('.ee-toolbar [data-color]');
+        if (!sw) return;
+        closeColourMenu();
+        if (!restoreSelection()) { flashToolbarHint(); return; }
+        if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); return; }
+        applyStyle('color', sw.dataset.color);
+        if (sw.dataset.color) setLastColour(sw.dataset.color);
+        syncArea(activeArea);
+    });
+
+    function setLastColour(value) {
+        state.lastColour = value;
+        const a = root.querySelector('.ee-color-a');
+        if (a) a.style.textDecorationColor = value;
+    }
+
+    function closeColourMenu() {
+        const toggle = root.querySelector('.ee-color [data-bs-toggle="dropdown"]');
+        if (toggle) bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+    }
+
     root.addEventListener('click', e => {
         const b = e.target.closest('.ee-toolbar button[data-cmd]');
         if (!b) return;
@@ -429,12 +487,13 @@
         if (!c) return;
         const value = c.value;
         if (c.tagName === 'SELECT') c.value = '';
+        if (c.dataset.cmd === 'color') closeColourMenu();
         if (!restoreSelection()) { flashToolbarHint(); return; }
         if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); return; }
         switch (c.dataset.cmd) {
             case 'font': if (value) applyStyle('fontFamily', value === '-' ? '' : value); break;
             case 'size': if (value) applyStyle('fontSize', value); break;
-            case 'color': applyStyle('color', value); break;
+            case 'color': applyStyle('color', value); setLastColour(value); break;
         }
         syncArea(activeArea);
     });
