@@ -19,7 +19,7 @@ public enum RowFormat
     Thirds,
 }
 
-public enum ItemType { Empty, Text, Image }
+public enum ItemType { Empty, Text, Image, Gallery }
 
 /// <summary>Structure of an entry: its rows and their items. Text is stored separately per language.</summary>
 public sealed class EntryLayout
@@ -35,8 +35,29 @@ public sealed class EntryLayout
     [JsonIgnore]
     public IEnumerable<EntryItem> Items => Rows.SelectMany(r => r.Items);
 
+    /// <summary>Text items: their HTML is stored per language under the item id.</summary>
     [JsonIgnore]
     public IEnumerable<string> TextItemIds => Items.Where(i => i.Type == ItemType.Text).Select(i => i.Id);
+
+    /// <summary>
+    /// Galleries that can have a heading (those in a one-item row): the plain-text heading is stored per
+    /// language under the item id, like text items.
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<string> HeadingItemIds => Rows
+        .Where(r => r.Format == RowFormat.One)
+        .SelectMany(r => r.Items)
+        .Where(i => i.Type == ItemType.Gallery)
+        .Select(i => i.Id);
+
+    /// <summary>Every stored picture file the layout uses (pictures, gallery photos and their thumbnails).</summary>
+    [JsonIgnore]
+    public IEnumerable<string> MediaFileNames => Items.SelectMany(i => i.Type switch
+    {
+        ItemType.Image when i.Image is not null => [i.Image],
+        ItemType.Gallery when i.Photos is not null => i.Photos.Where(p => p is not null).SelectMany(p => new[] { p.Image, p.Thumb }),
+        _ => Enumerable.Empty<string>(),
+    }).Where(f => !string.IsNullOrEmpty(f)).Distinct();
 }
 
 public sealed class EntryRow
@@ -59,6 +80,27 @@ public sealed class EntryItem
 
     /// <summary>Image items: optional https link the picture opens (in a new tab).</summary>
     public string? Link { get; set; }
+
+    /// <summary>Gallery items: the photos, in order.</summary>
+    public List<GalleryPhoto>? Photos { get; set; }
+
+    /// <summary>Gallery items in a one-item row: how the heading is aligned ("left", "center" or "right").</summary>
+    public string? Align { get; set; }
+
+    /// <summary>Gallery headings: colour, font stack and size for the whole heading (shared by all languages); null = the site's.</summary>
+    public string? HeadingColor { get; set; }
+    public string? HeadingFont { get; set; }
+    public string? HeadingSize { get; set; }
+}
+
+/// <summary>A photo in a gallery: the full picture, plus a small copy for the grid (both made in the browser).</summary>
+public sealed class GalleryPhoto
+{
+    public string Image { get; set; } = "";
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+    public string Thumb { get; set; } = "";
+    public string? Alt { get; set; }
 }
 
 public static partial class EntryJson
@@ -66,6 +108,21 @@ public static partial class EntryJson
     public const int MaxRows = 50;
     public const int MaxAltLength = 300;
     public const int MaxTextItemLength = 50_000;
+    public const int MaxGalleryPhotos = 200;
+    public const int MaxHeadingLength = 200;
+    public static readonly string[] Alignments = ["left", "center", "right"];
+
+    /// <summary>
+    /// Galleries take room, so they go only in a one-item row or in the 2/3 part of a 1/3 + 2/3 row.
+    /// (The editor applies the same rule: GALLERY_SLOT in entry-editor.js.)
+    /// </summary>
+    public static bool GalleryAllowed(RowFormat format, int index) => (format, index) switch
+    {
+        (RowFormat.One, 0) => true,
+        (RowFormat.ThirdTwoThirds, 1) => true,
+        (RowFormat.TwoThirdsThird, 0) => true,
+        _ => false,
+    };
 
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -128,12 +185,45 @@ public static partial class EntryJson
             if (!Enum.IsDefined(row.Format)) return "Invalid row format.";
             if (row.Items.Count != ItemCount(row.Format)) return "A row has the wrong number of items for its format.";
 
-            foreach (var item in row.Items)
+            for (var index = 0; index < row.Items.Count; index++)
             {
+                var item = row.Items[index];
                 if (!IdRegex().IsMatch(item.Id ?? "") || !ids.Add(item.Id!)) return "Invalid item id.";
                 if (!Enum.IsDefined(item.Type)) return "Invalid item type.";
 
-                if (item.Type == ItemType.Image)
+                if (item.Type != ItemType.Gallery || row.Format != RowFormat.One)
+                {
+                    item.HeadingColor = null; item.HeadingFont = null; item.HeadingSize = null;
+                }
+                else
+                {
+                    // Same allow-lists as styled text, so the values can go straight into a style attribute.
+                    item.HeadingColor = string.IsNullOrWhiteSpace(item.HeadingColor) ? null : ContentSanitizer.MatchColor(item.HeadingColor);
+                    item.HeadingFont = string.IsNullOrWhiteSpace(item.HeadingFont) ? null : TextStyles.MatchFont(item.HeadingFont);
+                    item.HeadingSize = string.IsNullOrWhiteSpace(item.HeadingSize) ? null : TextStyles.MatchSize(item.HeadingSize);
+                }
+                if (item.Type != ItemType.Gallery) { item.Photos = null; item.Align = null; }
+
+                if (item.Type == ItemType.Gallery)
+                {
+                    if (!GalleryAllowed(row.Format, index))
+                        return "A gallery can only go in a one-item row, or in the 2/3 part of a two-item row.";
+                    item.Photos ??= [];
+                    if (item.Photos.Count > MaxGalleryPhotos) return $"A gallery can have at most {MaxGalleryPhotos} photos.";
+                    foreach (var photo in item.Photos)
+                    {
+                        if (photo is null) return "Invalid gallery photo.";
+                        foreach (var file in new[] { photo.Image, photo.Thumb })
+                            if (file is null || !Media.MediaService.IsValidFileName(file) || !mediaExists(file))
+                                return "A gallery photo could not be found. Please upload it again.";
+                        photo.Width = photo.Width is > 0 and <= 10_000 ? photo.Width : null;
+                        photo.Height = photo.Height is > 0 and <= 10_000 ? photo.Height : null;
+                        photo.Alt = ContentSanitizer.CleanText(photo.Alt, MaxAltLength);
+                    }
+                    item.Align = Alignments.Contains(item.Align) ? item.Align : "center";
+                    item.Image = null; item.Width = null; item.Height = null; item.Alt = null; item.Link = null;
+                }
+                else if (item.Type == ItemType.Image)
                 {
                     if (item.Image is null || !Media.MediaService.IsValidFileName(item.Image) || !mediaExists(item.Image))
                         return "A picture could not be found. Please upload it again.";

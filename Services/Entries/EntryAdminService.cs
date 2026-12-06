@@ -76,7 +76,7 @@ public sealed class EntryAdminService(
     public async Task<(PageEntry? Entry, string? Error)> SaveAsync(PageDefinition page, PageEntry? entry, EntrySubmission input)
     {
         var layout = input.Layout;
-        var referenced = layout.Items.Where(i => i.Type == ItemType.Image && i.Image is not null).Select(i => i.Image!).Distinct().ToList();
+        var referenced = layout.MediaFileNames.ToList();
         var known = (await db.MediaFiles.Where(m => referenced.Contains(m.FileName)).Select(m => m.FileName).ToListAsync()).ToHashSet();
 
         if (EntryJson.Validate(layout, known.Contains) is { } error) return (null, error);
@@ -109,6 +109,7 @@ public sealed class EntryAdminService(
         }
 
         var textIds = layout.TextItemIds.ToList();
+        var headingIds = layout.HeadingItemIds.ToList();
         foreach (var culture in tenant.Current.Cultures)
         {
             input.Texts.TryGetValue(culture, out var submitted);
@@ -119,6 +120,9 @@ public sealed class EntryAdminService(
                 if (html.Length > EntryJson.MaxTextItemLength) return (null, "A text item is too long.");
                 clean[id] = sanitizer.Sanitize(html);
             }
+            // Gallery headings are plain text (encoded when shown).
+            foreach (var id in headingIds)
+                clean[id] = ContentSanitizer.CleanText(submitted?.GetValueOrDefault(id), EntryJson.MaxHeadingLength);
 
             var row = entry.Texts.FirstOrDefault(t => t.Culture == culture);
             if (row is null && clean.Values.All(v => v.Length == 0)) continue;
@@ -148,7 +152,8 @@ public sealed class EntryAdminService(
         var srcTexts = EntryJson.DeserializeTexts(entry.Texts.FirstOrDefault(t => t.Culture == source)?.ContentJson);
 
         var ids = layout.TextItemIds.Where(id => srcTexts.GetValueOrDefault(id, "").Length > 0).ToList();
-        if (ids.Count == 0) throw new InvalidOperationException("Add some text in the default language before translating.");
+        var headingIds = layout.HeadingItemIds.Where(id => srcTexts.GetValueOrDefault(id, "").Length > 0).ToList();
+        if (ids.Count == 0 && headingIds.Count == 0) throw new InvalidOperationException("Add some text in the default language before translating.");
 
         var others = tenant.Current.Cultures.Where(c => c != source);
         var targets = targetCultures is null ? others.ToList() : others.Intersect(targetCultures).ToList();
@@ -156,11 +161,19 @@ public sealed class EntryAdminService(
 
         foreach (var culture in targets)
         {
-            var translated = await translator.TranslateAsync(ids.Select(id => srcTexts[id]).ToList(), source, culture, TextFormat.Html, ct);
-
-            var map = layout.TextItemIds.ToDictionary(id => id, _ => "");
-            for (var i = 0; i < ids.Count; i++)
-                map[ids[i]] = sanitizer.Sanitize(i < translated.Count ? translated[i] : ""); // never trust external output either
+            var map = layout.TextItemIds.Concat(layout.HeadingItemIds).ToDictionary(id => id, _ => "");
+            if (ids.Count > 0)
+            {
+                var translated = await translator.TranslateAsync(ids.Select(id => srcTexts[id]).ToList(), source, culture, TextFormat.Html, ct);
+                for (var i = 0; i < ids.Count; i++)
+                    map[ids[i]] = sanitizer.Sanitize(i < translated.Count ? translated[i] : ""); // never trust external output either
+            }
+            if (headingIds.Count > 0)
+            {
+                var translated = await translator.TranslateAsync(headingIds.Select(id => srcTexts[id]).ToList(), source, culture, TextFormat.Plain, ct);
+                for (var i = 0; i < headingIds.Count; i++)
+                    map[headingIds[i]] = ContentSanitizer.CleanText(i < translated.Count ? translated[i] : "", EntryJson.MaxHeadingLength);
+            }
 
             var row = entry.Texts.FirstOrDefault(t => t.Culture == culture);
             if (row is null)

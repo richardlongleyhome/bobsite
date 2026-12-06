@@ -38,6 +38,25 @@
                                         }
                                     </figure>
                                     break;
+                                case ItemType.Gallery when item.Photos is { Count: > 0 }:
+                                    @* Thumbnails link to the full photos, so they work without JavaScript; site.js opens them in a viewer. *@
+                                    <div class="entry-item entry-gallery">
+                                        @if (item.Heading.Length > 0)
+                                        {
+                                            <h2 class="gallery-heading gallery-heading-@item.Align" style="@item.HeadingStyle">@item.Heading</h2>
+                                        }
+                                        <ul class="gallery-grid" data-gallery>
+                                            @foreach (var photo in item.Photos)
+                                            {
+                                                <li>
+                                                    <a class="gallery-thumb" href="@photo.Url" data-width="@photo.Width" data-height="@photo.Height">
+                                                        <img src="@photo.ThumbUrl" alt="@photo.Alt" loading="lazy" />
+                                                    </a>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
+                                    break;
                                 default:
                                     <div class="entry-item entry-empty" aria-hidden="true"></div>
                                     break;

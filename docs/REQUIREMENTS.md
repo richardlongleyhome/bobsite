@@ -51,7 +51,7 @@ The site has several pages, selected from a menu:
 | Live shows | Upcoming, Past | Page editor done (gigs split by expiry date) |
 | Music | | Page editor done |
 | History | | Page editor done |
-| Gallery | | Page editor done |
+| Gallery | | Page editor done, with galleries *(requested 6 Dec 2026)*: a grid of thumbnails opening full photos with previous/next arrows. Any page can use them, in a one-item row (with an optional left/centre/right heading) or the 2/3 part of a two-item row. |
 | Shop | Music, Merch | Done (see 3.2); intro text uses the page editor |
 | Contact | | Page editor done |
 

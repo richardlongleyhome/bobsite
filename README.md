@@ -59,7 +59,7 @@ It's provisioned for every band at startup and appears in the admin automaticall
 ## Page editor
 
 Every page's body is a list of **entries**, built in Admin → Pages → *page* → **Add entry**. An entry is a table of rows;
-each row holds 1, 2 or 3 items (text or a picture) in one of five layouts: full width, halves, 1/3 + 2/3, 2/3 + 1/3, or thirds.
+each row holds 1, 2 or 3 items (text, a picture or a gallery) in one of five layouts: full width, halves, 1/3 + 2/3, 2/3 + 1/3, or thirds.
 On phones the items in a row stack.
 
 - **Text**: font, size, colour, bold/italic/underline, alignment, lists and links. Fonts and sizes are a fixed list
@@ -67,6 +67,12 @@ On phones the items in a row stack.
 - **Pictures** are resized in the browser before upload (the file on the user's device is never touched), which also strips
   camera data such as GPS location. Stored under `Uploads:Path` (default `App_Data/uploads/{bandId}/`, outside wwwroot), and
   only served on the owning band's domain. Back this folder up along with the database.
+- **Galleries**: a grid of photo thumbnails; clicking one opens the full photo with previous/next arrows (also keyboard
+  arrows and swiping), in `wwwroot/js/site.js`. Only in a one-item row or the 2/3 part of a two-item row
+  (`EntryJson.GalleryAllowed`, mirrored in the editor). In a one-item row a gallery has an optional heading (left, centre or
+  right; translated like text). With the cursor in the heading, the toolbar's font, size, colour, alignment and Clear apply to the
+  whole heading (`EntryItem.HeadingColor/HeadingFont/HeadingSize`, checked against the same allow-lists as text). Several photos can be chosen at once; each is resized in the browser to at most 1600 px on its
+  longest side, plus a thumbnail (400 px on its shortest side), and both are uploaded. Up to 200 photos per gallery.
 - **Translation**: the layout is shared by all languages; only text is translated (per item). *Save & auto-translate* translates
   every language; each language tab also has its own button.
 - **Order**: per page, either manual (new entries at the end; arrows in the entries grid) or by posted/expiry date.

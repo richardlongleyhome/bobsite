@@ -152,6 +152,8 @@ body { background: #f4f5f7; }
 .ee-row-tools { display: none; flex-wrap: wrap; gap: .3rem; align-items: center; margin-bottom: .5rem; }
 .ee-row.is-selected .ee-row-tools { display: flex; }
 .ee-row-label { font-size: .8rem; color: #6c757d; margin-right: auto; }
+/* The layout menu opens over the formatting toolbar just below it (toolbar 1010, action bar 1020). */
+.ee-row-tools .dropdown-menu { z-index: 1015; }
 
 /* Items: stacked on phones, the row's split from tablet width up (same as the public site). */
 .ee-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
@@ -193,6 +195,32 @@ body { background: #f4f5f7; }
 .ee-image { text-align: center; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: .25rem; }
 .ee-image img { max-width: 100%; height: auto; max-height: 24rem; object-fit: contain; }
 .ee-item-tools { display: flex; flex-wrap: wrap; gap: .25rem; }
+
+/* Gallery item */
+.ee-gallery-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.ee-gallery-heading { flex: 1 1 14rem; font-size: 1.15rem; font-weight: 500; background: #1b1b20; color: #ecebe8; border-color: #3a3a42; }
+.ee-gallery-heading::placeholder { color: #8a8a93; font-weight: 400; }
+.ee-gallery-heading:focus { background: #1b1b20; color: #ecebe8; }
+.ee-align-left { text-align: left; }
+.ee-align-center { text-align: center; }
+.ee-align-right { text-align: right; }
+.ee-gallery-empty { padding: .75rem; text-align: center; border: 1px dashed #ced4da; border-radius: .25rem; background: #fff; }
+.ee-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .4rem; margin: 0; }
+.ee-photo { position: relative; aspect-ratio: 1; border-radius: .25rem; overflow: hidden; background: #e9ecef; }
+.ee-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ee-photo-tools {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: flex;
+    justify-content: space-between;
+    padding: .15rem;
+    background: rgba(0, 0, 0, .45);
+    opacity: 0;
+    transition: opacity .15s;
+}
+.ee-photo:hover .ee-photo-tools, .ee-photo:focus-within .ee-photo-tools { opacity: 1; }
+@media (hover: none) { .ee-photo-tools { opacity: 1; } }
+.ee-photo-tools .btn { padding: 0 .35rem; line-height: 1.5; font-size: .8rem; }
 
 .ee-footer { padding: 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
 

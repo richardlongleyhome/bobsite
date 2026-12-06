@@ -16,7 +16,14 @@ public sealed record EntryView(int Id, DateOnly PostedDate, DateOnly? ExpiryDate
 public sealed record RowView(RowFormat Format, IReadOnlyList<ItemView> Items);
 
 /// <param name="Html">Text items: sanitised HTML in the visitor's language (falling back to the default language).</param>
-public sealed record ItemView(ItemType Type, string Html, string? ImageUrl, int? Width, int? Height, string Alt, string? Link);
+/// <param name="Photos">Gallery items: the photos, in order.</param>
+/// <param name="Heading">Gallery items in a one-item row: the heading (plain text) in the visitor's language; empty for none.</param>
+/// <param name="Align">Gallery heading alignment: "left", "center" or "right".</param>
+/// <param name="HeadingStyle">Gallery heading colour/font/size as a style attribute (values from the allow-lists); null for none.</param>
+public sealed record ItemView(ItemType Type, string Html, string? ImageUrl, int? Width, int? Height, string Alt, string? Link,
+    IReadOnlyList<PhotoView>? Photos = null, string Heading = "", string Align = "center", string? HeadingStyle = null);
+
+public sealed record PhotoView(string Url, string ThumbUrl, int? Width, int? Height, string Alt);
 
 /// <param name="ShowPostedDate">Whether each entry shows its posted date (pages sorted by posted date, such as News).</param>
 /// <param name="Font">Font stack for text with no font of its own (the page's, else the band's); null = the site's standard font.</param>
@@ -116,6 +123,10 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             {
                 ItemType.Text => new ItemView(ItemType.Text, TextFor(i.Id), null, null, null, "", null),
                 ItemType.Image when i.Image is not null => new ItemView(ItemType.Image, "", MediaService.UrlFor(i.Image), i.Width, i.Height, i.Alt ?? "", i.Link),
+                ItemType.Gallery when i.Photos is { Count: > 0 } => new ItemView(ItemType.Gallery, "", null, null, null, "", null,
+                    i.Photos.Select(p => new PhotoView(MediaService.UrlFor(p.Image), MediaService.UrlFor(p.Thumb), p.Width, p.Height, p.Alt ?? "")).ToList(),
+                    r.Format == RowFormat.One ? TextFor(i.Id) : "",
+                    i.Align ?? "center", HeadingStyleOf(i)),
                 _ => new ItemView(ItemType.Empty, "", null, null, null, "", null),
             }).ToList())).ToList();
 
@@ -191,6 +202,16 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
                     ?? l.Translations.FirstOrDefault(x => x.Culture == fallback);
             return new ShopLinkView(l.Id, t?.Label is { Length: > 0 } label ? label : l.Url, t?.Description ?? "", l.Url);
         }).ToList();
+    }
+
+    // Re-checked against the allow-lists here too, in case stored JSON predates validation.
+    private static string? HeadingStyleOf(EntryItem item)
+    {
+        var parts = new List<string>(3);
+        if (item.HeadingColor is { } c && ContentSanitizer.MatchColor(c) is { } color) parts.Add("color: " + color);
+        if (item.HeadingFont is { } f && TextStyles.MatchFont(f) is { } font) parts.Add("font-family: " + font);
+        if (item.HeadingSize is { } s && TextStyles.MatchSize(s) is { } size) parts.Add("font-size: " + size);
+        return parts.Count == 0 ? null : string.Join("; ", parts);
     }
 
     private async Task<Dictionary<string, SitePage>> GetPagesAsync() =>

@@ -193,16 +193,22 @@ public class EditModel(
             {
                 var layout = EntryJson.DeserializeLayout(e.LayoutJson);
                 var texts = EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == SourceCulture)?.ContentJson);
-                var snippet = string.Join(" ", layout.TextItemIds.Select(id => ContentSanitizer.ToPlainText(texts.GetValueOrDefault(id, ""), 200)))
+                var snippet = string.Join(" ", layout.HeadingItemIds.Concat(layout.TextItemIds)
+                        .Select(id => ContentSanitizer.ToPlainText(texts.GetValueOrDefault(id, ""), 200)))
                     .Trim();
-                var firstImage = layout.Items.FirstOrDefault(i => i.Type == ItemType.Image)?.Image;
+                var firstImage = layout.Items.Select(i => i.Type switch
+                {
+                    ItemType.Image => i.Image,
+                    ItemType.Gallery => i.Photos?.FirstOrDefault()?.Thumb,
+                    _ => null,
+                }).FirstOrDefault(f => f is not null);
 
                 Entries.Add(new EntrySummary(
                     e.Id,
                     firstImage is null ? null : MediaService.UrlFor(firstImage),
                     snippet.Length > 160 ? snippet[..160] + "…" : snippet,
                     layout.Rows.Count,
-                    layout.Items.Count(i => i.Type == ItemType.Image),
+                    layout.Items.Sum(i => i.Type == ItemType.Image ? 1 : i.Type == ItemType.Gallery ? i.Photos?.Count ?? 0 : 0),
                     e.PostedDate,
                     e.ExpiryDate,
                     e.IsExpired(today),

@@ -123,6 +123,13 @@ public sealed partial class ContentSanitizer
         return CleanText(text, maxLength);
     }
 
+    /// <summary>The colour in lower case if it is one the editor produces (see <see cref="ColorRegex"/>), otherwise null.</summary>
+    public static string? MatchColor(string value)
+    {
+        var v = value.Trim();
+        return ColorRegex().IsMatch(v) ? v.ToLowerInvariant() : null;
+    }
+
     // #rgb, #rrggbb, rgb(r, g, b) or rgba(r, g, b, a): what colour pickers and browsers produce.
     [GeneratedRegex(@"^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$")]
     private static partial Regex ColorRegex();

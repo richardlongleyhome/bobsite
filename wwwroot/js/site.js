@@ -1,4 +1,82 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿// BobSite public site.
+// No inline scripts or handlers (the Content-Security-Policy blocks them): everything is wired up here.
+(function () {
+    'use strict';
 
-// Write your JavaScript code.
+    // ---- Gallery viewer --------------------------------------------------------
+    // Each gallery is a list of thumbnails linking to the full photos ([data-gallery]). Clicking one opens the
+    // full photo; arrows (buttons, keyboard or swiping) move through that gallery's photos, wrapping at the ends.
+    const ICONS = {
+        prev: '<path d="M15 5l-7 7 7 7"/>',
+        next: '<path d="M9 5l7 7-7 7"/>',
+        close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    };
+    const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+
+    let dialog = null, img, caption, count, links = [], index = 0;
+
+    function build() {
+        dialog = document.createElement('dialog');
+        dialog.className = 'lightbox';
+        dialog.setAttribute('aria-label', 'Photo viewer');
+        dialog.innerHTML =
+            '<figure class="lightbox-figure"><img class="lightbox-img" alt="" /><figcaption class="lightbox-caption"></figcaption></figure>' +
+            '<span class="lightbox-count" aria-live="polite"></span>' +
+            '<button type="button" class="lightbox-btn lightbox-prev" aria-label="Previous photo" title="Previous photo">' + icon('prev') + '</button>' +
+            '<button type="button" class="lightbox-btn lightbox-next" aria-label="Next photo" title="Next photo">' + icon('next') + '</button>' +
+            '<button type="button" class="lightbox-btn lightbox-close" aria-label="Close" title="Close">' + icon('close') + '</button>';
+        document.body.append(dialog);
+        img = dialog.querySelector('.lightbox-img');
+        caption = dialog.querySelector('.lightbox-caption');
+        count = dialog.querySelector('.lightbox-count');
+
+        dialog.querySelector('.lightbox-prev').addEventListener('click', () => show(index - 1));
+        dialog.querySelector('.lightbox-next').addEventListener('click', () => show(index + 1));
+        dialog.querySelector('.lightbox-close').addEventListener('click', () => dialog.close());
+        // Clicking the dark area around the photo closes it.
+        dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+        dialog.addEventListener('keydown', e => {
+            if (e.key === 'ArrowLeft') { e.preventDefault(); show(index - 1); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); show(index + 1); }
+        });
+        dialog.addEventListener('close', () => { img.removeAttribute('src'); document.documentElement.style.overflow = ''; });
+
+        // Swipe left/right on touch screens.
+        let startX = null, startY = 0;
+        dialog.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { startX = e.clientX; startY = e.clientY; } });
+        dialog.addEventListener('pointerup', e => {
+            if (startX === null) return;
+            const dx = e.clientX - startX, dy = e.clientY - startY;
+            startX = null;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) show(index + (dx < 0 ? 1 : -1));
+        });
+    }
+
+    function show(i) {
+        index = (i + links.length) % links.length;
+        const link = links[index];
+        const thumb = link.querySelector('img');
+        img.src = link.href;
+        img.alt = thumb ? thumb.alt : '';
+        if (link.dataset.width && link.dataset.height) { img.width = link.dataset.width; img.height = link.dataset.height; }
+        else { img.removeAttribute('width'); img.removeAttribute('height'); }
+        caption.textContent = thumb ? thumb.alt : '';
+        count.textContent = links.length > 1 ? (index + 1) + ' / ' + links.length : '';
+        // Load the neighbours now, so moving on is instant.
+        [index - 1, index + 1].forEach(n => { if (links.length > 1) new Image().src = links[(n + links.length) % links.length].href; });
+    }
+
+    document.addEventListener('click', e => {
+        const link = e.target.closest('[data-gallery] a');
+        if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        if (typeof HTMLDialogElement === 'undefined') return; // very old browser: just follow the link
+        e.preventDefault();
+        if (!dialog) build();
+        links = Array.from(link.closest('[data-gallery]').querySelectorAll('a'));
+        dialog.classList.toggle('lightbox-single', links.length < 2);
+        show(links.indexOf(link));
+        document.documentElement.style.overflow = 'hidden';
+        dialog.showModal();
+        dialog.querySelector(links.length > 1 ? '.lightbox-next' : '.lightbox-close').focus();
+    });
+})();

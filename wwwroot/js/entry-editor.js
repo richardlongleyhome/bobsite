@@ -20,6 +20,12 @@
     ];
     const CSS_NAME = { one: 'one', halves: 'halves', thirdTwoThirds: 'third-twothirds', twoThirdsThird: 'twothirds-third', thirds: 'thirds' };
     const MARKER = 'bobsite-format-marker';
+    // Galleries take room: only a one-item row, or the 2/3 part of a two-item row (same rule as EntryJson.GalleryAllowed).
+    const GALLERY_SLOT = { one: 0, thirdTwoThirds: 1, twoThirdsThird: 0 };
+    const galleryAllowed = (format, index) => GALLERY_SLOT[format] === index;
+    const MAX_PHOTOS = 200;
+    const PHOTO_MAX_EDGE = 1600; // full photo: longest side
+    const THUMB_MIN_EDGE = 400;  // thumbnail: shortest side (the grid crops it square)
     // Preset text colours, chosen to read well on the site's dark panels. "More colours…" allows any colour.
     const COLOURS = [
         ['#ffffff', 'White'], ['#cfcfcf', 'Light grey'], ['#8a8a8a', 'Grey'], ['#444444', 'Dark grey'], ['#000000', 'Black'], ['#8b5a2b', 'Brown'],
@@ -64,9 +70,12 @@
 
     function itemHasContent(item) {
         if (item.type === 'image') return true;
+        if (item.type === 'gallery') return (item.photos || []).length > 0 || data.cultures.some(c => (state.texts[c.code][item.id] || '').trim() !== '');
         if (item.type !== 'text') return false;
         return data.cultures.some(c => textIsNonEmpty(state.texts[c.code][item.id]));
     }
+    // Galleries in one-item rows have a heading, stored per language like text.
+    const hasHeading = (row, item) => item.type === 'gallery' && row.format === 'one';
     function textIsNonEmpty(html) {
         if (!html) return false;
         const div = document.createElement('div');
@@ -179,10 +188,16 @@
 
         if (isSource()) {
             const f = formatOf(row.format);
+            // A row with a gallery can only take layouts that have room for it.
+            const hasGallery = row.items.some(i => i.type === 'gallery');
             const menu = el('ul', { class: 'dropdown-menu ee-fmt-menu' },
-                ...FORMATS.map(opt => el('li', null,
-                    el('button', { type: 'button', class: 'dropdown-item' + (opt.id === row.format ? ' active' : ''), 'data-act': 'format', 'data-format': opt.id, title: opt.label, 'aria-label': opt.label },
-                        formatDiagram(opt.id), el('span', { class: 'ee-fmt-label', text: opt.label })))));
+                ...FORMATS.map(opt => {
+                    const blocked = hasGallery && !(opt.id in GALLERY_SLOT);
+                    const label = opt.label + (blocked ? ' (no room for a gallery)' : '');
+                    return el('li', null,
+                        el('button', { type: 'button', class: 'dropdown-item' + (opt.id === row.format ? ' active' : ''), 'data-act': 'format', 'data-format': opt.id, title: label, 'aria-label': label, disabled: blocked },
+                            formatDiagram(opt.id), el('span', { class: 'ee-fmt-label', text: label })));
+                }));
             const tools = el('div', { class: 'ee-row-tools' },
                 el('span', { class: 'ee-row-label', text: 'Row ' + (index + 1) + ' of ' + total }),
                 el('div', { class: 'dropdown' },
@@ -196,12 +211,12 @@
         }
 
         const grid = el('div', { class: 'ee-grid ee-grid-' + CSS_NAME[formatOf(row.format).id] });
-        row.items.forEach(item => grid.append(renderItem(item)));
+        row.items.forEach((item, i) => grid.append(renderItem(item, row, i)));
         div.append(grid);
         return div;
     }
 
-    function renderItem(item) {
+    function renderItem(item, row, index) {
         const box = el('div', { class: 'ee-item ee-item-' + item.type, 'data-item': item.id });
 
         if (item.type === 'empty') {
@@ -209,7 +224,10 @@
                 box.append(el('div', { class: 'ee-empty-choice' },
                     el('span', { class: 'text-secondary small', text: 'Add:' }),
                     el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-text', text: 'Text' }),
-                    el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-image', text: 'Picture' })));
+                    el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-image', text: 'Picture' }),
+                    galleryAllowed(row.format, index)
+                        ? el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-gallery', text: 'Gallery', title: 'A grid of photos that visitors can click to see full size' })
+                        : null));
             } else {
                 box.append(el('span', { class: 'text-secondary small', text: '(empty)' }));
             }
@@ -239,6 +257,8 @@
             return box;
         }
 
+        if (item.type === 'gallery') return renderGallery(item, row, box);
+
         // picture
         const img = el('img', { src: '/media/' + item.image, alt: item.alt || '', width: item.width || null, height: item.height || null });
         box.append(el('div', { class: 'ee-image' }, img));
@@ -251,6 +271,63 @@
                 el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'image-replace', text: 'Replace' }),
                 el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'image-details', text: 'Description & link' }),
                 el('button', { type: 'button', class: 'btn btn-sm btn-link text-danger', 'data-act': 'item-clear', text: 'Remove' })));
+        }
+        return box;
+    }
+
+    // The heading's colour, font and size apply to the whole heading (set from the toolbar while the cursor is in it).
+    function styleHeadingInput(input, item) {
+        input.style.color = item.headingColor || '';
+        input.style.fontFamily = item.headingFont || data.defaultFont || '';
+        input.style.fontSize = item.headingSize || '';
+    }
+
+    // A gallery: optional heading (one-item rows only), then a grid of thumbnails. Photos are shared by all
+    // languages; on the other language tabs only the heading is translated.
+    function renderGallery(item, row, box) {
+        const photos = item.photos || (item.photos = []);
+        const align = item.align || 'center';
+
+        if (hasHeading(row, item)) {
+            const input = el('input', {
+                type: 'text', class: 'form-control ee-gallery-heading ee-align-' + align, maxlength: 200, lang: state.lang,
+                'data-heading': item.id, 'aria-label': 'Gallery heading',
+                placeholder: isSource() ? 'Gallery heading (optional)' : 'Translation of the heading',
+            });
+            input.value = state.texts[state.lang][item.id] || '';
+            styleHeadingInput(input, item);
+            const line = el('div', { class: 'ee-gallery-head' }, input);
+            if (isSource()) {
+                line.append(el('div', { class: 'btn-group btn-group-sm', role: 'group', 'aria-label': 'Heading alignment' },
+                    ...[['left', '&#8676;', 'Align heading left'], ['center', '&#8596;', 'Centre heading'], ['right', '&#8677;', 'Align heading right']].map(([value, icon, title]) =>
+                        el('button', { type: 'button', class: 'btn btn-light' + (value === align ? ' active' : ''), 'data-act': 'gallery-align', 'data-align': value, title, 'aria-label': title, 'aria-pressed': value === align ? 'true' : 'false', html: icon }))));
+            } else {
+                const src = (state.texts[data.source][item.id] || '').trim();
+                if (src) line.append(el('div', { class: 'ee-source w-100', text: 'Original (' + data.source.toUpperCase() + '): ' + src }));
+            }
+            box.append(line);
+        }
+
+        if (photos.length === 0) {
+            box.append(el('div', { class: 'ee-gallery-empty text-secondary small', text: isSource() ? 'No photos yet. Add as many as you like; you can choose several at once.' : 'No photos yet.' }));
+        } else {
+            box.append(el('ol', { class: 'ee-gallery-grid list-unstyled' }, ...photos.map((p, i) => el('li', { class: 'ee-photo', 'data-photo': i },
+                el('img', { src: '/media/' + p.thumb, alt: p.alt || '', title: p.alt || '' }),
+                isSource() ? el('div', { class: 'ee-photo-tools' },
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'photo-left', disabled: i === 0, title: 'Move earlier', 'aria-label': 'Move photo ' + (i + 1) + ' earlier', html: '&larr;' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'photo-details', title: 'Description', 'aria-label': 'Description of photo ' + (i + 1), html: '&#9998;' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'photo-right', disabled: i === photos.length - 1, title: 'Move later', 'aria-label': 'Move photo ' + (i + 1) + ' later', html: '&rarr;' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light text-danger', 'data-act': 'photo-remove', title: 'Remove photo', 'aria-label': 'Remove photo ' + (i + 1), html: '&times;' }))
+                    : null))));
+        }
+
+        const info = photos.length + ' photo' + (photos.length === 1 ? '' : 's') + (photos.some(p => !p.alt) ? ' · some have no description' : '');
+        box.append(el('div', { class: 'small text-secondary', text: info }));
+        if (isSource()) {
+            box.append(el('div', { class: 'ee-item-tools align-items-center' },
+                el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'gallery-add', disabled: photos.length >= MAX_PHOTOS || uploading.has(item.id), text: '+ Add photos' }),
+                el('span', { class: 'small text-secondary', 'data-gallery-status': item.id, text: uploading.get(item.id) || '' }),
+                el('button', { type: 'button', class: 'btn btn-sm btn-link text-danger ms-auto', 'data-act': 'item-clear', text: 'Remove gallery' })));
         }
         return box;
     }
@@ -333,14 +410,75 @@
             case 'image-details':
                 openDetails(item);
                 break;
-            case 'item-clear':
-                if (itemHasContent(item) && !window.confirm(item.type === 'image' ? 'Remove this picture?' : 'Remove this text?' + (data.cultures.length > 1 ? ' (In every language.)' : ''))) return;
-                dropTexts([item.id]);
-                Object.assign(item, { type: 'empty', image: undefined, width: undefined, height: undefined, alt: undefined, link: undefined });
+            case 'make-gallery':
+                Object.assign(item, { type: 'gallery', photos: [], align: 'center' });
                 markDirty(); render();
                 break;
+            case 'gallery-add':
+                pickPhotos(item);
+                break;
+            case 'gallery-align':
+                item.align = target.dataset.align;
+                markDirty(); render();
+                break;
+            case 'photo-left':
+            case 'photo-right': {
+                const i = Number(target.closest('[data-photo]').dataset.photo), j = i + (target.dataset.act === 'photo-left' ? -1 : 1);
+                if (j < 0 || j >= item.photos.length) return;
+                [item.photos[i], item.photos[j]] = [item.photos[j], item.photos[i]];
+                markDirty(); render();
+                break;
+            }
+            case 'photo-remove': {
+                const i = Number(target.closest('[data-photo]').dataset.photo);
+                if (!window.confirm('Remove photo ' + (i + 1) + ' from the gallery?')) return;
+                item.photos.splice(i, 1);
+                markDirty(); render();
+                break;
+            }
+            case 'photo-details':
+                openDetails(item.photos[Number(target.closest('[data-photo]').dataset.photo)], false);
+                break;
+            case 'item-clear': {
+                const what = { image: 'this picture', gallery: 'this gallery and all its photos', text: 'this text' }[item.type] || 'this item';
+                if (itemHasContent(item) && !window.confirm('Remove ' + what + '?' + (item.type !== 'image' && data.cultures.length > 1 ? ' (In every language.)' : ''))) return;
+                dropTexts([item.id]);
+                Object.assign(item, { type: 'empty', image: undefined, width: undefined, height: undefined, alt: undefined, link: undefined, photos: undefined, align: undefined });
+                markDirty(); render();
+                break;
+            }
         }
     });
+
+    // Gallery headings (plain text, per language).
+    root.addEventListener('input', e => {
+        const input = e.target.closest('[data-heading]');
+        if (!input) return;
+        state.texts[state.lang][input.dataset.heading] = input.value;
+        markDirty();
+    });
+
+    // The toolbar acts on whichever was clicked into last: a text item or a gallery heading.
+    let activeHeading = null;
+    root.addEventListener('focusin', e => {
+        if (e.target.closest('.ee-text')) activeHeading = null;
+        else if (e.target.matches('[data-heading]')) { activeHeading = e.target; queueMicrotask(showFontAtCursor); } // after the row is selected
+    });
+
+    // The heading being styled, if the toolbar is acting on one in the row being edited.
+    function headingTarget() {
+        if (!activeHeading || !document.body.contains(activeHeading) || !activeHeading.closest('.ee-row.is-selected')) return null;
+        const id = activeHeading.dataset.heading;
+        const item = state.layout.rows.flatMap(r => r.items).find(i => i.id === id);
+        return item ? { input: activeHeading, item } : null;
+    }
+
+    function setHeadingStyle(target, changes) {
+        Object.entries(changes).forEach(([k, v]) => { if (v) target.item[k] = v; else delete target.item[k]; });
+        styleHeadingInput(target.input, target.item);
+        target.input.focus();
+        markDirty();
+    }
 
     // Keyboard users select a row by tabbing into it.
     root.addEventListener('focusin', e => {
@@ -370,6 +508,23 @@
     function setFormat(row, formatId) {
         const f = formatOf(formatId);
         if (f.id === row.format) return;
+        const gallery = row.items.find(i => i.type === 'gallery');
+        if (gallery) {
+            // Keep the gallery in the part of the new layout that has room for it (the menu blocks layouts with none).
+            if (!(f.id in GALLERY_SLOT)) return;
+            const others = row.items.filter(i => i !== gallery);
+            const keep = others.slice(0, f.count - 1);
+            const dropped = others.slice(f.count - 1);
+            if (dropped.some(itemHasContent) &&
+                !window.confirm('This layout has room for the gallery only. The other item in this row will be removed. Continue?')) return;
+            dropTexts(dropped.map(i => i.id));
+            while (keep.length < f.count - 1) keep.push(newItem());
+            keep.splice(GALLERY_SLOT[f.id], 0, gallery);
+            row.items = keep;
+            row.format = f.id;
+            markDirty(); render();
+            return;
+        }
         if (row.items.length > f.count) {
             const dropped = row.items.slice(f.count);
             if (dropped.some(itemHasContent) &&
@@ -402,7 +557,10 @@
     const fontKey = v => v.replace(/["'\s]/g, '').toLowerCase();
     function showFontAtCursor() {
         const select = root.querySelector('.ee-toolbar [data-cmd="font"]');
-        if (!select || !activeArea || !savedRange) return;
+        if (!select) return;
+        const h = headingTarget();
+        if (h) { select.value = !h.item.headingFont || h.item.headingFont === data.defaultFont ? '-' : h.item.headingFont; return; }
+        if (!activeArea || !savedRange) return;
         let n = savedRange.startContainer;
         if (n.nodeType !== 1) n = n.parentElement;
         let stack = '';
@@ -464,6 +622,12 @@
         const sw = e.target.closest('.ee-toolbar [data-color]');
         if (!sw) return;
         closeColourMenu();
+        const h = headingTarget();
+        if (h) {
+            setHeadingStyle(h, { headingColor: sw.dataset.color });
+            if (sw.dataset.color) setLastColour(sw.dataset.color);
+            return;
+        }
         if (!restoreSelection()) { flashToolbarHint(); return; }
         if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); return; }
         applyStyle('color', sw.dataset.color);
@@ -485,6 +649,8 @@
     root.addEventListener('click', e => {
         const b = e.target.closest('.ee-toolbar button[data-cmd]');
         if (!b) return;
+        const h = headingTarget();
+        if (h) { headingCommand(h, b.dataset.cmd); return; }
         if (!restoreSelection()) { flashToolbarHint(); return; }
         const cmd = b.dataset.cmd;
         if (cmd === 'link') {
@@ -506,6 +672,15 @@
         const value = c.value;
         if (c.dataset.cmd === 'size') c.value = '';
         if (c.dataset.cmd === 'color') closeColourMenu();
+        const h = headingTarget();
+        if (h) {
+            switch (c.dataset.cmd) {
+                case 'font': setHeadingStyle(h, { headingFont: value === '-' ? '' : value }); break;
+                case 'size': if (value) setHeadingStyle(h, { headingSize: value }); break;
+                case 'color': setHeadingStyle(h, { headingColor: value }); setLastColour(value); break;
+            }
+            return;
+        }
         if (!restoreSelection()) { flashToolbarHint(); return; }
         if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); showFontAtCursor(); return; }
         switch (c.dataset.cmd) {
@@ -515,6 +690,22 @@
         }
         syncArea(activeArea);
     });
+
+    // A heading is styled as a whole: alignment and Clear work on it; the rest are for text items only.
+    function headingCommand(h, cmd) {
+        const align = { justifyLeft: 'left', justifyCenter: 'center', justifyRight: 'right' }[cmd];
+        if (align) {
+            h.item.align = align;
+            markDirty(); render();
+            const input = root.querySelector('[data-heading="' + h.item.id + '"]');
+            if (input) input.focus();
+        } else if (cmd === 'removeFormat') {
+            setHeadingStyle(h, { headingColor: '', headingFont: '', headingSize: '' });
+        } else {
+            window.alert('A gallery heading takes a font, size, colour and alignment for the whole heading. Bold, lists and links are for text items.');
+            h.input.focus();
+        }
+    }
 
     // Wraps the selection in <span style="prop: value"> (or removes prop when value is empty).
     // Uses a marker font name so every browser produces the same markup, then swaps it for a span.
@@ -638,14 +829,7 @@
             }
             if (blob.size > data.maxUploadBytes) throw new Error('The picture is still too large (' + (blob.size / 1048576).toFixed(1) + ' MB). Try a smaller width.');
 
-            const body = new FormData();
-            body.append('file', blob, job.file ? job.file.name.replace(/\.[^.]+$/, '') + name.slice(name.lastIndexOf('.')) : name);
-            body.append('width', w);
-            body.append('height', h);
-            body.append('__RequestVerificationToken', token());
-            const res = await fetch(data.uploadUrl, { method: 'POST', body, credentials: 'same-origin' });
-            const json = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(json.error || 'Upload failed (' + res.status + ').');
+            const json = await uploadBlob(blob, job.file ? job.file.name.replace(/\.[^.]+$/, '') + name.slice(name.lastIndexOf('.')) : name, w, h);
 
             Object.assign(job.item, { type: 'image', image: json.file, width: json.width, height: json.height });
             if (job.item.alt === undefined) job.item.alt = '';
@@ -658,6 +842,92 @@
             rOk.disabled = false; rOk.textContent = 'Try again';
         }
     });
+
+    async function uploadBlob(blob, fileName, w, h) {
+        const body = new FormData();
+        body.append('file', blob, fileName);
+        body.append('width', w);
+        body.append('height', h);
+        body.append('__RequestVerificationToken', token());
+        const res = await fetch(data.uploadUrl, { method: 'POST', body, credentials: 'same-origin' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || 'Upload failed (' + res.status + ').');
+        return json;
+    }
+
+    // ---- gallery photos -----------------------------------------------------------
+    // Several files can be chosen at once. Each is resized here (no dialog): the photo to at most
+    // PHOTO_MAX_EDGE on its longest side, and a thumbnail for the grid. Both are uploaded, one photo at a time.
+    const uploading = new Map(); // gallery item id → progress text
+
+    function pickPhotos(item) {
+        const input = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true });
+        input.addEventListener('change', () => {
+            const files = Array.from(input.files || []);
+            if (files.length) addPhotos(item, files);
+        });
+        input.click();
+    }
+
+    function setGalleryStatus(item, text) {
+        if (text) uploading.set(item.id, text); else uploading.delete(item.id);
+        const status = root.querySelector('[data-gallery-status="' + item.id + '"]');
+        if (status) status.textContent = text;
+        const add = status && status.parentElement.querySelector('[data-act="gallery-add"]');
+        if (add) add.disabled = !!text || (item.photos || []).length >= MAX_PHOTOS;
+    }
+
+    async function addPhotos(item, files) {
+        const room = MAX_PHOTOS - item.photos.length;
+        if (files.length > room) {
+            window.alert('A gallery can have at most ' + MAX_PHOTOS + ' photos, so only the first ' + Math.max(room, 0) + ' will be added.');
+            files = files.slice(0, Math.max(room, 0));
+        }
+        const failed = [];
+        for (let n = 0; n < files.length; n++) {
+            setGalleryStatus(item, 'Adding photo ' + (n + 1) + ' of ' + files.length + '…');
+            try {
+                item.photos.push(await preparePhoto(files[n]));
+                markDirty();
+                render();
+            } catch (err) {
+                failed.push(files[n].name + ': ' + (err.message || err));
+            }
+        }
+        setGalleryStatus(item, '');
+        render();
+        if (failed.length) window.alert('These photos could not be added:\n\n' + failed.join('\n'));
+    }
+
+    async function preparePhoto(file) {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.onerror = () => reject(new Error('not a picture this browser can open'));
+                i.src = url;
+            });
+            const w0 = img.naturalWidth, h0 = img.naturalHeight;
+            const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            const ext = type === 'image/png' ? '.png' : '.jpg';
+            const base = file.name.replace(/\.[^.]+$/, '');
+
+            const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(w0, h0));
+            const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+            const full = await drawResized(img, w, h, type); // redrawing also strips camera data such as GPS location
+            if (full.size > data.maxUploadBytes) throw new Error('too large');
+            const photo = await uploadBlob(full, base + ext, w, h);
+
+            const tScale = Math.min(1, THUMB_MIN_EDGE / Math.min(w0, h0));
+            const tw = Math.max(1, Math.round(w0 * tScale)), th = Math.max(1, Math.round(h0 * tScale));
+            const thumb = await uploadBlob(await drawResized(img, tw, th, type), base + '-thumb' + ext, tw, th);
+
+            return { image: photo.file, width: photo.width, height: photo.height, thumb: thumb.file, alt: '' };
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
 
     function drawResized(img, w, h, type) {
         // Halve in steps first: a single big downscale looks jagged.
@@ -685,10 +955,15 @@
     const dAlt = document.getElementById('ee-details-alt');
     const dLink = document.getElementById('ee-details-link');
     const dError = document.getElementById('ee-details-error');
-    let detailsItem = null;
+    const dLinkGroup = dLink.closest('div');
+    let detailsItem = null, detailsWithLink = true;
 
-    function openDetails(item) {
+    // Pictures have a description and a link; gallery photos (withLink false) just a description.
+    function openDetails(item, withLink = true) {
         detailsItem = item;
+        detailsWithLink = withLink;
+        dLinkGroup.hidden = !withLink;
+        document.getElementById('ee-details-title').textContent = withLink ? 'Picture details' : 'Photo description';
         dAlt.value = item.alt || '';
         dLink.value = item.link || '';
         dError.textContent = '';
@@ -697,9 +972,9 @@
     detailsModalEl.addEventListener('shown.bs.modal', () => dAlt.focus());
     document.getElementById('ee-details-ok').addEventListener('click', () => {
         const link = dLink.value.trim();
-        if (link && link !== 'https://' && !/^https:\/\/[^\s]+$/i.test(link)) { dError.textContent = 'The link must start with https://'; return; }
+        if (detailsWithLink && link && link !== 'https://' && !/^https:\/\/[^\s]+$/i.test(link)) { dError.textContent = 'The link must start with https://'; return; }
         detailsItem.alt = dAlt.value.trim();
-        detailsItem.link = link && link !== 'https://' ? link : undefined;
+        if (detailsWithLink) detailsItem.link = link && link !== 'https://' ? link : undefined;
         markDirty();
         detailsModal.hide();
         render();
@@ -713,9 +988,13 @@
     form.addEventListener('input', markDirty);
 
     // ---- saving -----------------------------------------------------------------
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', e => {
+        if (uploading.size > 0 && !window.confirm('Photos are still being added to a gallery. Save now, without the ones not added yet?')) {
+            e.preventDefault();
+            return;
+        }
         const ids = new Set();
-        state.layout.rows.forEach(r => r.items.forEach(i => { if (i.type === 'text') ids.add(i.id); }));
+        state.layout.rows.forEach(r => r.items.forEach(i => { if (i.type === 'text' || hasHeading(r, i)) ids.add(i.id); }));
         const texts = {};
         data.cultures.forEach(c => {
             texts[c.code] = {};
