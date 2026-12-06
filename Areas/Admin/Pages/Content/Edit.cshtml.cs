@@ -42,6 +42,12 @@ public class EditModel(
     public bool CanTranslate => translator.IsConfigured;
 
     public EntrySortMode SortMode { get; private set; }
+
+    /// <summary>This page's default font, or null to use the band's.</summary>
+    public string? PageFont { get; private set; }
+
+    /// <summary>The band's default font name (Settings), for "Same as the site (…)".</summary>
+    public string SiteFontName => TextStyles.NameOf(tenant.Current.DefaultFont) ?? TextStyles.StandardFontName;
     public List<EntrySummary> Entries { get; } = [];
 
     /// <summary>For Upcoming/Past: the page whose entries are shown here.</summary>
@@ -119,6 +125,17 @@ public class EditModel(
         return RedirectToPage(new { Key });
     }
 
+    /// <param name="font">One of TextStyles.Fonts, or empty to use the site's default font.</param>
+    public async Task<IActionResult> OnPostFontAsync(string? font)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        if (!string.IsNullOrEmpty(font) && TextStyles.MatchFont(font) is null) return BadRequest();
+        await entryAdmin.SetPageFontAsync(def, font);
+        var name = TextStyles.NameOf(TextStyles.MatchFont(font ?? ""));
+        StatusMessage = name is null ? $"This page now uses the site's default font ({SiteFontName})." : $"This page's default font is now {name}.";
+        return RedirectToPage(new { Key });
+    }
+
     public async Task<IActionResult> OnPostMoveAsync(int id, int direction)
     {
         if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
@@ -162,6 +179,7 @@ public class EditModel(
         if (def.HasEntries)
         {
             SortMode = await entryAdmin.GetSortModeAsync(def);
+            PageFont = await entryAdmin.GetPageFontAsync(def);
             var entries = await db.PageEntries.AsNoTracking().Include(e => e.Texts).Where(e => e.PageKey == Key).ToListAsync();
             var today = EntrySorting.Today;
 

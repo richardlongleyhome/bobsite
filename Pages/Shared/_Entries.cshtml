@@ -4,7 +4,8 @@
 @* Entries built with the admin page editor. Each row holds one to three items; on phones the items stack. *@
 @if (Model.Entries.Count > 0)
 {
-    <div class="entries">
+    @* The default font is one of TextStyles.Fonts (checked on save); text with its own font keeps it. *@
+    <div class="entries" style="@(Model.Font is null ? null : "font-family: " + Model.Font)">
         @foreach (var entry in Model.Entries)
         {
             <article class="entry content-panel">

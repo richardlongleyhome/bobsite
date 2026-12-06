@@ -52,6 +52,20 @@ public sealed class EntryAdminService(
         await db.SaveChangesAsync();
     }
 
+    /// <summary>The page's own default font, or null when it uses the band's (Settings).</summary>
+    public async Task<string?> GetPageFontAsync(PageDefinition page) =>
+        (await db.SitePages.AsNoTracking().FirstOrDefaultAsync(p => p.PageKey == page.Key))?.DefaultFont;
+
+    /// <param name="font">One of <see cref="TextStyles.Fonts"/>, or null/empty to use the band's default font.</param>
+    public async Task SetPageFontAsync(PageDefinition page, string? font)
+    {
+        var settings = await db.SitePages.FirstOrDefaultAsync(p => p.PageKey == page.Key)
+                       ?? throw new InvalidOperationException("Page settings are missing.");
+        settings.DefaultFont = string.IsNullOrEmpty(font) ? null
+            : TextStyles.MatchFont(font) ?? throw new ArgumentException("Unknown font.", nameof(font));
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Entries shown by other pages according to their date: Live Shows → Upcoming/Past.</summary>
     public static bool IsGigList(PageDefinition page) => SiteMap.ShowingEntriesOf(page.Key).Any();
 

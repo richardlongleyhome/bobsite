@@ -51,6 +51,12 @@ public static class TextStyles
         return Fonts.FirstOrDefault(f => FontKey(f.Stack).Split(',')[0] == key)?.Stack;
     }
 
+    /// <summary>The font's name for a stack from <see cref="Fonts"/> (e.g. "Georgia"); null for none or an unknown stack.</summary>
+    public static string? NameOf(string? stack) => Fonts.FirstOrDefault(f => f.Stack == stack)?.Name;
+
+    /// <summary>What visitors see when no default font is chosen: the site's own font.</summary>
+    public const string StandardFontName = "Standard";
+
     public static string? MatchSize(string value)
     {
         var v = value.Trim().ToLowerInvariant();

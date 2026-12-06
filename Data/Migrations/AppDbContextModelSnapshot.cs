@@ -126,6 +126,10 @@ namespace BobSite.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("DefaultFont")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -499,6 +503,10 @@ namespace BobSite.Data.Migrations
 
                     b.Property<int>("BandId")
                         .HasColumnType("int");
+
+                    b.Property<string>("DefaultFont")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int?>("EntrySort")
                         .HasColumnType("int");

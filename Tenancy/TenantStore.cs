@@ -72,6 +72,6 @@ public sealed class TenantStore(IServiceScopeFactory scopeFactory, IMemoryCache 
         cultures.Insert(0, band.DefaultCulture);
 
         return new TenantInfo(band.Id, band.Name, band.Slug, band.DefaultCulture, cultures,
-            band.BackgroundLandscape, band.BackgroundPortrait, band.BackgroundDarkness, band.BackgroundFocus);
+            band.BackgroundLandscape, band.BackgroundPortrait, band.BackgroundDarkness, band.BackgroundFocus, band.DefaultFont);
     }
 }

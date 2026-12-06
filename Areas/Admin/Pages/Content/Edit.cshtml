@@ -2,6 +2,7 @@
 @model EditModel
 @using BobSite.Data.Entities
 @using BobSite.Localization
+@using BobSite.Services.Entries
 @{
     ViewData["Title"] = $"Edit {Model.Definition.DefaultTitle}";
     var otherLanguages = Model.Editors.Count - 1;
@@ -65,6 +66,24 @@
             </div>
         </form>
         }
+
+        <form method="post" asp-page-handler="Font" asp-route-key="@Model.Key" class="row g-2 align-items-center mb-3">
+            <div class="col-auto"><label for="page-font" class="col-form-label">Default font</label></div>
+            <div class="col-auto">
+                <select id="page-font" name="font" class="form-select form-select-sm">
+                    <option value="" selected="@(Model.PageFont is null)">Same as the site (@Model.SiteFontName)</option>
+                    @foreach (var f in TextStyles.Fonts)
+                    {
+                        <option value="@f.Stack" selected="@(f.Stack == Model.PageFont)">@f.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></div>
+            <div class="col-12 form-text mt-0">
+                For text on this page that hasn't been given a font of its own; the text editor starts with it.
+                The site's default font is set in <a asp-page="/Settings/Index">Settings</a>.
+            </div>
+        </form>
 
         @if (Model.Entries.Count == 0)
         {

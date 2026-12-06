@@ -32,6 +32,10 @@ public class Band
     /// <summary>Which part of the picture stays in view when the screen crops it: 0 = top, 50 = middle, 100 = bottom.</summary>
     public int BackgroundFocus { get; set; } = Infrastructure.BackgroundImage.DefaultFocus;
 
+    /// <summary>Font for entry text that has no font of its own (one of <see cref="Services.Entries.TextStyles.Fonts"/>). Null = the site's standard font.</summary>
+    [MaxLength(200)]
+    public string? DefaultFont { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

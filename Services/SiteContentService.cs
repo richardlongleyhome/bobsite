@@ -19,7 +19,8 @@ public sealed record RowView(RowFormat Format, IReadOnlyList<ItemView> Items);
 public sealed record ItemView(ItemType Type, string Html, string? ImageUrl, int? Width, int? Height, string Alt, string? Link);
 
 /// <param name="ShowPostedDate">Whether each entry shows its posted date (pages sorted by posted date, such as News).</param>
-public sealed record EntryListView(IReadOnlyList<EntryView> Entries, bool ShowPostedDate);
+/// <param name="Font">Font stack for text with no font of its own (the page's, else the band's); null = the site's standard font.</param>
+public sealed record EntryListView(IReadOnlyList<EntryView> Entries, bool ShowPostedDate, string? Font = null);
 
 /// <param name="ChildrenAsToggle">Show as one menu link; the children are a toggle on the page itself (Live Shows).</param>
 public sealed record MenuItem(string Key, string Title, string RazorPage, IReadOnlyList<MenuItem> Children, bool ChildrenAsToggle = false);
@@ -121,7 +122,8 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             return new EntryView(e.Id, e.PostedDate, e.ExpiryDate, rows);
         }).ToList();
 
-        return new EntryListView(views, sort.UsesPostedDate());
+        var font = (pages.TryGetValue(listKey, out var listSettings) ? listSettings.DefaultFont : null) ?? tenant.Current.DefaultFont;
+        return new EntryListView(views, sort.UsesPostedDate(), font);
     }
 
     public async Task<string> GetTitleAsync(string key)

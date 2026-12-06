@@ -4,6 +4,7 @@ using BobSite.Data;
 using BobSite.Data.Entities;
 using BobSite.Infrastructure;
 using BobSite.Services;
+using BobSite.Services.Entries;
 using BobSite.Services.Media;
 using BobSite.Tenancy;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +33,10 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
     {
         [Required, StringLength(200), Display(Name = "Band name")]
         public string Name { get; set; } = "";
+
+        /// <summary>One of TextStyles.Fonts, or empty for the site's standard font.</summary>
+        [StringLength(200), Display(Name = "Default font")]
+        public string? DefaultFont { get; set; }
     }
 
     public async Task<IActionResult> OnGetAsync()
@@ -40,6 +45,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
         General = new GeneralInput
         {
             Name = Band.Name,
+            DefaultFont = Band.DefaultFont,
         };
         return Page();
     }
@@ -48,9 +54,13 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
     {
         await LoadAsync();
 
+        var font = string.IsNullOrEmpty(General.DefaultFont) ? null : TextStyles.MatchFont(General.DefaultFont);
+        if (!string.IsNullOrEmpty(General.DefaultFont) && font is null)
+            ModelState.AddModelError("General.DefaultFont", "Choose a font from the list.");
         if (!ModelState.IsValid) return Page();
 
         Band.Name = ContentSanitizer.CleanText(General.Name, 200);
+        Band.DefaultFont = font;
         await db.SaveChangesAsync();
         tenantStore.Invalidate();
 

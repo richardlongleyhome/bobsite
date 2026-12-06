@@ -126,10 +126,10 @@
     function renderToolbar() {
         const bar = el('div', { class: 'ee-toolbar', role: 'toolbar', 'aria-label': 'Text formatting' });
 
+        // Shows the font where the cursor is. "-" is the page's default font (the text has no font of its own).
         const font = el('select', { class: 'form-select form-select-sm', 'data-cmd': 'font', 'aria-label': 'Font', title: 'Font' },
-            el('option', { value: '', text: 'Font…' }),
-            el('option', { value: '-', text: 'Default font' }),
-            ...data.fonts.map(f => el('option', { value: f.stack, text: f.name })));
+            el('option', { value: '-', text: data.defaultFontName + ' (default)' }),
+            ...data.fonts.filter(f => f.stack !== data.defaultFont).map(f => el('option', { value: f.stack, text: f.name })));
         const size = el('select', { class: 'form-select form-select-sm', 'data-cmd': 'size', 'aria-label': 'Text size', title: 'Text size' },
             el('option', { value: '', text: 'Size…' }),
             ...data.sizes.map(s => el('option', { value: s.value, text: s.name })));
@@ -223,6 +223,7 @@
                 'aria-label': 'Text', lang: state.lang, 'data-text': item.id, 'data-placeholder': isSource() ? 'Type here…' : 'Type the translation here…',
             });
             area.innerHTML = html;
+            if (data.defaultFont) area.style.fontFamily = data.defaultFont; // as visitors will see it
             box.append(area);
             if (!isSource()) {
                 const src = state.texts[data.source][item.id] || '';
@@ -393,8 +394,25 @@
         if (area && root.contains(area)) {
             savedRange = sel.getRangeAt(0).cloneRange();
             activeArea = area;
+            showFontAtCursor();
         }
     });
+
+    // Sets the font dropdown to the font of the text at the start of the selection.
+    const fontKey = v => v.replace(/["'\s]/g, '').toLowerCase();
+    function showFontAtCursor() {
+        const select = root.querySelector('.ee-toolbar [data-cmd="font"]');
+        if (!select || !activeArea || !savedRange) return;
+        let n = savedRange.startContainer;
+        if (n.nodeType !== 1) n = n.parentElement;
+        let stack = '';
+        for (; n && n !== activeArea && activeArea.contains(n); n = n.parentElement) {
+            if (n.style && n.style.fontFamily) { stack = n.style.fontFamily; break; }
+        }
+        const key = fontKey(stack);
+        const match = key && data.fonts.find(f => fontKey(f.stack) === key || fontKey(f.stack).split(',')[0] === key.split(',')[0]);
+        select.value = !match || match.stack === data.defaultFont ? '-' : match.stack;
+    }
 
     function restoreSelection() {
         // Only text in the row being edited: the toolbar belongs to that row.
@@ -486,12 +504,12 @@
         const c = e.target.closest('.ee-toolbar [data-cmd]');
         if (!c) return;
         const value = c.value;
-        if (c.tagName === 'SELECT') c.value = '';
+        if (c.dataset.cmd === 'size') c.value = '';
         if (c.dataset.cmd === 'color') closeColourMenu();
         if (!restoreSelection()) { flashToolbarHint(); return; }
-        if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); return; }
+        if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); showFontAtCursor(); return; }
         switch (c.dataset.cmd) {
-            case 'font': if (value) applyStyle('fontFamily', value === '-' ? '' : value); break;
+            case 'font': applyStyle('fontFamily', value === '-' ? '' : value); break;
             case 'size': if (value) applyStyle('fontSize', value); break;
             case 'color': applyStyle('color', value); setLastColour(value); break;
         }

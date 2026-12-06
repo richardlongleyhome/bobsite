@@ -169,9 +169,13 @@ public class EntryModel(
         ViewData["AdminSection"] = "pages";
         SortMode = await entryAdmin.GetSortModeAsync(def);
         ShowDates = SortMode.UsesDates() || SiteMap.ShowingEntriesOf(def.Key).Any();
+        defaultFont = await entryAdmin.GetPageFontAsync(def) ?? tenant.Current.DefaultFont;
         if (Lang is null || !tenant.Current.Cultures.Contains(Lang)) Lang = SourceCulture;
         return true;
     }
+
+    /// <summary>The font for text with no font of its own: the page's, else the band's; null = the site's standard font.</summary>
+    private string? defaultFont;
 
     private void BuildEditorData(EntryLayout layout, Dictionary<string, Dictionary<string, string>> texts, PageEntry? entry)
     {
@@ -191,6 +195,8 @@ public class EntryModel(
             }),
             canTranslate = CanTranslate,
             fonts = TextStyles.Fonts.Select(f => new { name = f.Name, stack = f.Stack }),
+            defaultFont = TextStyles.NameOf(defaultFont) is null ? null : defaultFont,
+            defaultFontName = TextStyles.NameOf(defaultFont) ?? TextStyles.StandardFontName,
             sizes = TextStyles.Sizes.Select(s => new { name = s.Name, value = s.Value }),
             uploadUrl = Url.Page("/Content/Entry", "Upload", new { key = Key }),
             maxUploadBytes = MediaService.MaxBytes,

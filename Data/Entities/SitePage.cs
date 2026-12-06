@@ -16,6 +16,10 @@ public class SitePage : IBandScoped
 
     /// <summary>How the page's entries are ordered. Null means the page's default from the site map.</summary>
     public EntrySortMode? EntrySort { get; set; }
+
+    /// <summary>Font for this page's entry text that has no font of its own. Null means the band's default font (Settings).</summary>
+    [MaxLength(200)]
+    public string? DefaultFont { get; set; }
 }
 
 /// <summary>
