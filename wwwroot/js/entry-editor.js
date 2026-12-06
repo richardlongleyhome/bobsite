@@ -352,7 +352,7 @@
     const nameOf = code => (data.cultures.find(c => c.code === code) || { name: code }).name;
 
     // ---- row and item actions ---------------------------------------------------
-    root.addEventListener('click', e => {
+    root.addEventListener('click', async e => {
         const target = e.target.closest('[data-act]');
         const rowEl = e.target.closest('[data-row]');
 
@@ -382,7 +382,7 @@
             }
             case 'row-remove':
                 if (rows.length === 1) return;
-                if (!window.confirm('Remove row ' + (rows.indexOf(row) + 1) + ' and everything in it?' + (data.cultures.length > 1 ? ' (In every language.)' : ''))) return;
+                if (!await AdminUi.ask('Remove row ' + (rows.indexOf(row) + 1) + ' and everything in it?' + (data.cultures.length > 1 ? ' (In every language.)' : ''), { ok: 'Remove row', danger: true })) return;
                 dropTexts(row.items.map(i => i.id));
                 { const at = rows.indexOf(row); rows.splice(at, 1); state.selectedRow = rows[Math.min(at, rows.length - 1)].id; }
                 markDirty(); render();
@@ -431,7 +431,7 @@
             }
             case 'photo-remove': {
                 const i = Number(target.closest('[data-photo]').dataset.photo);
-                if (!window.confirm('Remove photo ' + (i + 1) + ' from the gallery?')) return;
+                if (!await AdminUi.ask('Remove photo ' + (i + 1) + ' from the gallery?', { ok: 'Remove photo', danger: true })) return;
                 item.photos.splice(i, 1);
                 markDirty(); render();
                 break;
@@ -441,7 +441,7 @@
                 break;
             case 'item-clear': {
                 const what = { image: 'this picture', gallery: 'this gallery and all its photos', text: 'this text' }[item.type] || 'this item';
-                if (itemHasContent(item) && !window.confirm('Remove ' + what + '?' + (item.type !== 'image' && data.cultures.length > 1 ? ' (In every language.)' : ''))) return;
+                if (itemHasContent(item) && !await AdminUi.ask('Remove ' + what + '?' + (item.type !== 'image' && data.cultures.length > 1 ? ' (In every language.)' : ''), { ok: 'Remove', danger: true })) return;
                 dropTexts([item.id]);
                 Object.assign(item, { type: 'empty', image: undefined, width: undefined, height: undefined, alt: undefined, link: undefined, photos: undefined, align: undefined });
                 markDirty(); render();
@@ -505,7 +505,7 @@
         if (rowEl) rowEl.querySelector('.ee-grid').before(bar);
     }
 
-    function setFormat(row, formatId) {
+    async function setFormat(row, formatId) {
         const f = formatOf(formatId);
         if (f.id === row.format) return;
         const gallery = row.items.find(i => i.type === 'gallery');
@@ -516,7 +516,7 @@
             const keep = others.slice(0, f.count - 1);
             const dropped = others.slice(f.count - 1);
             if (dropped.some(itemHasContent) &&
-                !window.confirm('This layout has room for the gallery only. The other item in this row will be removed. Continue?')) return;
+                !await AdminUi.ask('This layout has room for the gallery only. The other item in this row will be removed. Continue?', { ok: 'Change layout', danger: true })) return;
             dropTexts(dropped.map(i => i.id));
             while (keep.length < f.count - 1) keep.push(newItem());
             keep.splice(GALLERY_SLOT[f.id], 0, gallery);
@@ -528,7 +528,7 @@
         if (row.items.length > f.count) {
             const dropped = row.items.slice(f.count);
             if (dropped.some(itemHasContent) &&
-                !window.confirm('This layout has fewer items. The last ' + (dropped.length === 1 ? 'item' : dropped.length + ' items') + ' in this row will be removed. Continue?')) return;
+                !await AdminUi.ask('This layout has fewer items. The last ' + (dropped.length === 1 ? 'item' : dropped.length + ' items') + ' in this row will be removed. Continue?', { ok: 'Change layout', danger: true })) return;
             dropTexts(dropped.map(i => i.id));
             row.items = row.items.slice(0, f.count);
         }
@@ -629,7 +629,7 @@
             return;
         }
         if (!restoreSelection()) { flashToolbarHint(); return; }
-        if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); return; }
+        if (window.getSelection().isCollapsed) { AdminUi.notice('Select some text first.'); return; }
         applyStyle('color', sw.dataset.color);
         if (sw.dataset.color) setLastColour(sw.dataset.color);
         syncArea(activeArea);
@@ -646,7 +646,7 @@
         if (toggle) bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
     }
 
-    root.addEventListener('click', e => {
+    root.addEventListener('click', async e => {
         const b = e.target.closest('.ee-toolbar button[data-cmd]');
         if (!b) return;
         const h = headingTarget();
@@ -654,9 +654,9 @@
         if (!restoreSelection()) { flashToolbarHint(); return; }
         const cmd = b.dataset.cmd;
         if (cmd === 'link') {
-            const url = window.prompt('Link address (https://… or mailto:…)', 'https://');
+            const url = await AdminUi.askText('Link address (https://… or mailto:…)', 'https://', { ok: 'Add link' });
             if (!url) return;
-            if (!/^(https:\/\/[^\s]+|mailto:[^\s]+)$/i.test(url.trim())) { window.alert('Please enter a full address starting with https:// (or mailto:).'); return; }
+            if (!/^(https:\/\/[^\s]+|mailto:[^\s]+)$/i.test(url.trim())) { AdminUi.notice('Please enter a full address starting with https:// (or mailto:).'); return; }
             restoreSelection();
             if (window.getSelection().isCollapsed) document.execCommand('insertText', false, url.trim());
             document.execCommand('createLink', false, url.trim());
@@ -682,7 +682,7 @@
             return;
         }
         if (!restoreSelection()) { flashToolbarHint(); return; }
-        if (window.getSelection().isCollapsed) { window.alert('Select some text first.'); showFontAtCursor(); return; }
+        if (window.getSelection().isCollapsed) { AdminUi.notice('Select some text first.'); showFontAtCursor(); return; }
         switch (c.dataset.cmd) {
             case 'font': applyStyle('fontFamily', value === '-' ? '' : value); break;
             case 'size': if (value) applyStyle('fontSize', value); break;
@@ -702,7 +702,7 @@
         } else if (cmd === 'removeFormat') {
             setHeadingStyle(h, { headingColor: '', headingFont: '', headingSize: '' });
         } else {
-            window.alert('A gallery heading takes a font, size, colour and alignment for the whole heading. Bold, lists and links are for text items.');
+            AdminUi.notice('A gallery heading takes a font, size, colour and alignment for the whole heading. Bold, lists and links are for text items.');
             h.input.focus();
         }
     }
@@ -749,7 +749,7 @@
         const bar = root.querySelector('.ee-toolbar');
         bar.classList.add('ee-hint');
         setTimeout(() => bar.classList.remove('ee-hint'), 1200);
-        window.alert('Click into a text item and select some text first.');
+        AdminUi.notice('Click into a text item and select some text first.');
     }
 
     // ---- pictures ---------------------------------------------------------------
@@ -794,7 +794,7 @@
             rOk.textContent = isNew ? 'Use picture' : 'Resize';
             resizeModal.show();
         };
-        img.onerror = () => window.alert('That file could not be opened as a picture.');
+        img.onerror = () => AdminUi.notice('That file could not be opened as a picture.', 'error');
         img.src = url;
     }
 
@@ -880,7 +880,7 @@
     async function addPhotos(item, files) {
         const room = MAX_PHOTOS - item.photos.length;
         if (files.length > room) {
-            window.alert('A gallery can have at most ' + MAX_PHOTOS + ' photos, so only the first ' + Math.max(room, 0) + ' will be added.');
+            AdminUi.notice('A gallery can have at most ' + MAX_PHOTOS + ' photos, so only the first ' + Math.max(room, 0) + ' will be added.');
             files = files.slice(0, Math.max(room, 0));
         }
         const failed = [];
@@ -896,7 +896,7 @@
         }
         setGalleryStatus(item, '');
         render();
-        if (failed.length) window.alert('These photos could not be added:\n\n' + failed.join('\n'));
+        if (failed.length) AdminUi.notice('These photos could not be added:\n\n' + failed.join('\n'), 'error');
     }
 
     async function preparePhoto(file) {
@@ -988,11 +988,19 @@
     form.addEventListener('input', markDirty);
 
     // ---- saving -----------------------------------------------------------------
+    let saveConfirmed = false;
     form.addEventListener('submit', e => {
-        if (uploading.size > 0 && !window.confirm('Photos are still being added to a gallery. Save now, without the ones not added yet?')) {
+        if (uploading.size > 0 && !saveConfirmed) {
             e.preventDefault();
+            const submitter = e.submitter;
+            AdminUi.ask('Photos are still being added to a gallery. Save now, without the ones not added yet?', { ok: 'Save now' }).then(yes => {
+                if (!yes) return;
+                saveConfirmed = true;
+                form.requestSubmit(submitter);
+            });
             return;
         }
+        saveConfirmed = false;
         const ids = new Set();
         state.layout.rows.forEach(r => r.items.forEach(i => { if (i.type === 'text' || hasHeading(r, i)) ids.add(i.id); }));
         const texts = {};

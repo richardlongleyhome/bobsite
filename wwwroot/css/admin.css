@@ -1,12 +1,83 @@
+/* ==========================================================================
+   Admin frame: the band's background picture shows faintly through a mostly
+   white layer (--bg-* come from /band.css, the same as the public site).
+   ========================================================================== */
 body { background: #f4f5f7; }
 
+.admin-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-color: #f4f5f7;
+    background-image:
+        linear-gradient(rgba(244, 245, 247, .86), rgba(244, 245, 247, .93)),
+        var(--bg-landscape, var(--bg-portrait, none));
+    background-size: cover;
+    background-position: var(--bg-position, center);
+}
+
+@media (orientation: portrait) {
+    .admin-bg {
+        background-image:
+            linear-gradient(rgba(244, 245, 247, .86), rgba(244, 245, 247, .93)),
+            var(--bg-portrait, var(--bg-landscape, none));
+    }
+}
+
+.admin-nav {
+    background: rgba(22, 22, 28, .92);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, .18);
+}
+.admin-nav .navbar-brand { font-weight: 600; letter-spacing: .01em; }
+.admin-nav .nav-link.active { box-shadow: inset 0 -2px 0 #e8b04a; }
+
+main h1 { font-weight: 600; }
+
 .admin-card {
-    background: #fff;
-    border: 1px solid #e3e5e8;
-    border-radius: .5rem;
+    background: rgba(255, 255, 255, .97);
+    border: 1px solid rgba(0, 0, 0, .07);
+    border-radius: .75rem;
     padding: 1.25rem;
     margin-bottom: 1.5rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .05);
 }
+
+.table { --bs-table-bg: transparent; }
+
+/* Messages and questions (admin.js: AdminUi), in place of the browser's plain pop-ups. */
+.admin-notices {
+    position: fixed;
+    top: 4.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1090;
+    display: grid;
+    gap: .5rem;
+    width: min(28rem, calc(100vw - 2rem));
+    pointer-events: none;
+}
+.admin-notice {
+    width: 100%;
+    pointer-events: auto;
+    background: #22222a;
+    color: #f2f2f0;
+    border: 0;
+    border-left: 4px solid #e8b04a;
+    border-radius: .5rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.admin-notice.is-error { border-left-color: #e5534b; }
+.admin-notice .toast-body { white-space: pre-line; font-size: .95rem; }
+.admin-notice .btn-close { filter: invert(1) grayscale(1) brightness(2); opacity: .7; }
+
+.admin-dialog .modal-content { border: 0; border-radius: .75rem; box-shadow: 0 16px 48px rgba(0, 0, 0, .3); }
+.admin-dialog .modal-body { padding: 1.5rem 1.5rem 1rem; }
+.admin-dialog-text { font-size: 1.05rem; white-space: pre-line; }
+.admin-dialog .modal-footer { border-top: 0; padding: 0 1.5rem 1.25rem; gap: .5rem; }
+.admin-dialog .modal-footer > * { margin: 0; }
+
 
 .html-editor {
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -83,7 +154,9 @@ body { background: #f4f5f7; }
     align-items: center;
     padding: .6rem 0;
     margin-bottom: .75rem;
-    background: #f4f5f7;
+    background: rgba(244, 245, 247, .94);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
     border-bottom: 1px solid #e3e5e8;
 }
 

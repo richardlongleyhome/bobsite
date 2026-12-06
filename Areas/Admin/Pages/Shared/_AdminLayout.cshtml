@@ -13,10 +13,13 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>@ViewData["Title"] | @tenant.Name admin</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/band.css" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 </head>
 <body>
-    <nav class="navbar navbar-expand-md navbar-dark bg-dark mb-4">
+    @* The band's background picture, faintly, behind a mostly white layer (see admin.css). *@
+    <div class="admin-bg" aria-hidden="true"></div>
+    <nav class="navbar navbar-expand-md navbar-dark admin-nav mb-4">
         <div class="container-fluid">
             <span class="navbar-brand">@tenant.Name <small class="text-secondary">admin</small></span>
             @if (signedIn)

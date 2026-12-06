@@ -133,6 +133,10 @@ on, every visitor on localhost is signed in as the admin, so set `DevSite:AutoLo
 The admin's "View site" link opens the site in the same tab, so the two links move back and forth between them. Only admins
 sign in; there are no visitor accounts.
 
+The admin shows the band's background picture faintly behind a mostly white layer. Messages and "are you sure?" questions
+appear as the admin's own boxes (`AdminUi` in `wwwroot/js/admin.js`) rather than the browser's plain pop-ups; a button with
+`data-confirm="…"` asks first, using the button's own label as the OK button.
+
 ## Background picture
 
 Set per band in Admin → Settings → Background: one picture used on every screen, and optionally a different one for phones

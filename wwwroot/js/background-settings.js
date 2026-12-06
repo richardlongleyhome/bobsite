@@ -97,7 +97,7 @@
                 paint();
             } catch (err) {
                 input.value = '';
-                alert(err.message);
+                AdminUi.notice(err.message, "error");
             } finally {
                 setBusy(-1);
             }
