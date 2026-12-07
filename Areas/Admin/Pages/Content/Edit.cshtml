@@ -89,14 +89,6 @@
         }
         else
         {
-        if (tiles)
-        {
-            <p class="text-secondary small">
-                Entries here are optional, as an introduction. Below them visitors see the
-                @string.Join(" and ", Model.TitleSections.Skip(1).Select(t => t.Page.DefaultTitle)) tiles, holding the links set under
-                <a asp-page="/Shop/Index">Shop links</a>. A tile with no links isn't shown.
-            </p>
-        }
         <form method="post" asp-page-handler="Sort" asp-route-key="@Model.Key" class="row g-2 align-items-center mb-3">
             <div class="col-auto"><label for="sort-mode" class="col-form-label">Order entries by</label></div>
             <div class="col-auto">
@@ -217,6 +209,76 @@
     </div>
 }
 
+@* ---- Shop: the tiles and their links. The forms post to the handlers of Admin/Shop/Index, which come back here. ---- *@
+@if (tiles)
+{
+    <div class="admin-card">
+        <h2 class="h5">Tiles</h2>
+        <p class="text-secondary small">
+            Visitors see these tiles side by side (one above the other on phones), each listing its links, which open in a new tab.
+            A tile with no links isn't shown. Rename the tiles under <strong>Tile headings</strong> below.
+        </p>
+        <div class="row g-3">
+            @foreach (var tile in Model.Tiles)
+            {
+                <div class="col-lg-6">
+                    <div class="shop-tile-admin">
+                        <h3 class="h6 mb-2">@tile.Heading</h3>
+                        @if (tile.Links.Count == 0)
+                        {
+                            <p class="text-secondary small mb-2">No links yet, so visitors don't see this tile.</p>
+                        }
+                        else
+                        {
+                            <ol class="list-unstyled mb-2">
+                                @for (var i = 0; i < tile.Links.Count; i++)
+                                {
+                                    var link = tile.Links[i];
+                                    <li class="shop-tile-link">
+                                        <div class="text-nowrap">
+                                            <form method="post" asp-page="/Shop/Index" asp-page-handler="Move" asp-route-id="@link.Id" asp-route-direction="-1" class="d-inline">
+                                                <button class="btn btn-sm btn-light" disabled="@(i == 0)" aria-label="Move up" title="Move up">&uarr;</button>
+                                            </form>
+                                            <form method="post" asp-page="/Shop/Index" asp-page-handler="Move" asp-route-id="@link.Id" asp-route-direction="1" class="d-inline">
+                                                <button class="btn btn-sm btn-light" disabled="@(i == tile.Links.Count - 1)" aria-label="Move down" title="Move down">&darr;</button>
+                                            </form>
+                                        </div>
+                                        <div class="flex-grow-1 min-w-0">
+                                            <strong>@(link.Label.Length > 0 ? link.Label : "(no label)")</strong>
+                                            @if (!link.IsEnabled)
+                                            {
+                                                <span class="badge text-bg-secondary ms-1">hidden</span>
+                                            }
+                                            <div class="small text-secondary text-truncate" title="@link.Url">@link.Url</div>
+                                        </div>
+                                        <div class="text-nowrap">
+                                            <a class="btn btn-sm btn-outline-primary" asp-page="/Shop/Edit" asp-route-id="@link.Id">Edit</a>
+                                            <form method="post" asp-page="/Shop/Index" asp-page-handler="Delete" asp-route-id="@link.Id" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this link?">Delete</button>
+                                            </form>
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                        <form method="post" asp-page="/Shop/Index" asp-page-handler="Add" class="shop-tile-add">
+                            <input type="hidden" name="Input.Category" value="@tile.Category" />
+                            <div class="small fw-semibold mb-1">Add a link to @tile.Heading</div>
+                            <input name="Input.Label" class="form-control form-control-sm mb-1" maxlength="200" required aria-label="Label"
+                                   placeholder="Label, e.g. @(tile.Category == ShopCategory.Music ? "Debut album (vinyl & digital)" : "T-shirts")" />
+                            <div class="d-flex gap-1">
+                                <input name="Input.Url" type="url" class="form-control form-control-sm" maxlength="1000" required aria-label="Address"
+                                       placeholder="https://yourband.bandcamp.com/..." />
+                                <button type="submit" class="btn btn-sm btn-primary text-nowrap">Add link</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 @* ---- Title (and, for Live Shows, the Upcoming / Past toggle labels) ---- *@
 @{
     var hasLabels = Model.TitleSections.Count > 1;
@@ -253,8 +315,7 @@
     {
         <h2 class="h5 mt-4">Tile headings</h2>
         <p class="text-secondary small mb-2">
-            Below the entries, visitors see a tile for each kind of link, side by side. These are the tiles' headings.
-            The links in them are set under <a asp-page="/Shop/Index">Shop links</a>.
+            The words at the top of each tile, as visitors see them (the tiles' links are set above).
         </p>
     }
     else if (s == 1)

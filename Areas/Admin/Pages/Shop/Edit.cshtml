@@ -10,8 +10,9 @@
 
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-page="Index">Shop links</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Edit</li>
+        <li class="breadcrumb-item"><a asp-page="/Index">Pages</a></li>
+        <li class="breadcrumb-item"><a asp-page="/Content/Edit" asp-route-key="Shop">Shop</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Edit link</li>
     </ol>
 </nav>
 
@@ -20,7 +21,7 @@
     <form method="post" asp-page-handler="Link" asp-route-id="@Model.Id" class="row g-3">
         <div asp-validation-summary="ModelOnly" class="text-danger small col-12"></div>
         <div class="col-md-2">
-            <label asp-for="Link.Category" class="form-label">Category</label>
+            <label asp-for="Link.Category" class="form-label">Tile</label>
             <select asp-for="Link.Category" asp-items="Html.GetEnumSelectList<ShopCategory>()" class="form-select"></select>
         </div>
         <div class="col-md-8">

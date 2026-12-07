@@ -81,15 +81,19 @@ public static class SiteMap
         new(PageKeys.Music,        null,          "/Music",         "Music",        20, HasEntries: true, SingleEntry: true),
         new(PageKeys.History,      null,          "/History",       "History",      30, HasEntries: true),
         new(PageKeys.Gallery,      null,          "/Gallery",       "Gallery",      40, HasEntries: true),
-        // One Shop page: optional intro entries, then a tile per shop category (Music, Merch) holding its links
-        // (Admin → Shop links). The sub-pages exist only for their titles, which are the tiles' headings.
-        new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, HasEntries: true, ChildrenAsTiles: true),
+        // One Shop page: a tile per shop category (Music, Merch) holding its links, all managed on the Shop page in the admin.
+        // The sub-pages exist only for their titles, which are the tiles' headings (see ShopTiles).
+        new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, ChildrenAsTiles: true),
         new(PageKeys.ShopMusic,    PageKeys.Shop, "/Shop/Index",    "Music",        51, CanDisable: false, Subscribable: false),
         new(PageKeys.ShopMerch,    PageKeys.Shop, "/Shop/Index",    "Merch",        52, CanDisable: false, Subscribable: false),
         new(PageKeys.Contact,      null,          "/Contact",       "Contact",      70, HasEntries: true, Subscribable: false),
         // The mailing list sign-up. Its entries are an introduction above the form.
         new(PageKeys.Subscribe,    null,          "/Subscribe",     "Subscribe",    80, HasEntries: true, Subscribable: false),
     ];
+
+    /// <summary>The Shop page's tiles, in order: the sub-page whose title is the heading, and the category of links it holds.</summary>
+    public static readonly IReadOnlyList<(string PageKey, ShopCategory Category)> ShopTiles =
+        [(PageKeys.ShopMusic, ShopCategory.Music), (PageKeys.ShopMerch, ShopCategory.Merch)];
 
     private static readonly Dictionary<string, PageDefinition> ByKey = All.ToDictionary(p => p.Key);
 

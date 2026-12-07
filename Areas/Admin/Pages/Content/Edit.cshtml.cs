@@ -87,6 +87,12 @@ public class EditModel(
 
     public record TitleSection(PageDefinition Page, List<LanguageEditor> Editors);
 
+    /// <summary>Shop only: a tile, its heading and its links (managed with the handlers of Admin/Shop/Index).</summary>
+    public record TileSummary(ShopCategory Category, string Heading, List<TileLink> Links);
+    public record TileLink(int Id, ShopCategory Category, string Label, string Url, bool IsEnabled);
+
+    public List<TileSummary> Tiles { get; } = [];
+
     /// <summary>
     /// Pages whose titles are edited on the page for <paramref name="def"/>. The sub-pages of a toggle group (Live Shows: Upcoming, Past)
     /// have no edit page of their own: their titles are the toggle's labels, edited with the group.
@@ -252,6 +258,24 @@ public class EditModel(
                     row?.UpdatedUtc));
             }
             TitleSections.Add(new TitleSection(page, editors));
+        }
+
+        if (def.ChildrenAsTiles)
+        {
+            // The Shop's tiles: each one's heading (in the default language) and links, in order.
+            var links = await db.ShopLinks.AsNoTracking()
+                .OrderBy(l => l.SortOrder).ThenBy(l => l.Id)
+                .Select(l => new TileLink(
+                    l.Id, l.Category,
+                    l.Translations.Where(t => t.Culture == SourceCulture).Select(t => t.Label).FirstOrDefault() ?? "",
+                    l.Url, l.IsEnabled))
+                .ToListAsync();
+            foreach (var (pageKey, category) in SiteMap.ShopTiles)
+            {
+                var heading = allRows.FirstOrDefault(c => c.PageKey == pageKey && c.Culture == SourceCulture)?.Title;
+                Tiles.Add(new TileSummary(category, heading is { Length: > 0 } ? heading : SiteMap.Get(pageKey).DefaultTitle,
+                    links.Where(l => l.Category == category).ToList()));
+            }
         }
 
         if (Lang is null || !Cultures.Contains(Lang)) Lang = SourceCulture;

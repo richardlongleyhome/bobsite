@@ -71,8 +71,9 @@ public class EditModel(
     {
         if (!await LoadAsync()) return NotFound();
 
-        // Only validate the link part of the page.
-        foreach (var key in ModelState.Keys.Where(k => k.StartsWith("Text.")).ToList()) ModelState.Remove(key);
+        // Only validate the link form. (The label form's fields weren't posted, and their errors may not be under "Text."
+        // because binding falls back to no prefix when nothing with the prefix was sent, so clear everything first.)
+        ValidateOnly(Link, nameof(Link));
         if (!ContentSanitizer.IsSafeExternalUrl(Link.Url))
             ModelState.AddModelError("Link.Url", "Enter a full https:// address.");
         if (!Enum.IsDefined(Link.Category))
@@ -92,7 +93,8 @@ public class EditModel(
     {
         if (!await LoadAsync() || !Cultures.Contains(Text.Culture)) return NotFound();
 
-        foreach (var key in ModelState.Keys.Where(k => k.StartsWith("Link.")).ToList()) ModelState.Remove(key);
+        // Only validate the label form (see OnPostLinkAsync).
+        ValidateOnly(Text, nameof(Text));
         if (!ModelState.IsValid)
         {
             Link = new LinkInput { Category = Entity.Category, Url = Entity.Url, IsEnabled = Entity.IsEnabled };
@@ -122,9 +124,16 @@ public class EditModel(
         return RedirectToPage(new { Id, Lang = target });
     }
 
+    /// <summary>The page has two forms, each posting only its own fields: check just the one that was sent.</summary>
+    private void ValidateOnly(object form, string prefix)
+    {
+        ModelState.Clear();
+        TryValidateModel(form, prefix);
+    }
+
     private async Task<bool> LoadAsync()
     {
-        ViewData["AdminSection"] = "shop";
+        ViewData["AdminSection"] = "pages";
         var entity = await db.ShopLinks.Include(l => l.Translations).FirstOrDefaultAsync(l => l.Id == Id);
         if (entity is null) return false;
         Entity = entity;

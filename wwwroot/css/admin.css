@@ -384,3 +384,10 @@ main h1 { font-weight: 600; }
 
 /* The entry editor just after Save, while the "saved" message shows and before it returns to the list. */
 main.is-leaving { opacity: .55; transition: opacity .3s; }
+
+/* Shop page: its tiles, each with its links and an add form. */
+.shop-tile-admin { height: 100%; border: 1px solid #e3e5e8; border-radius: .4rem; background: #fafbfc; padding: .9rem; }
+.shop-tile-link { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #eceef1; }
+.shop-tile-link:last-child { border-bottom: 0; }
+.shop-tile-link .min-w-0 { min-width: 0; }
+.shop-tile-add { border-top: 1px dashed #d5d9de; padding-top: .6rem; margin-top: .25rem; }

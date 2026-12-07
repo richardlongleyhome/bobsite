@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using BobSite.Data;
 using BobSite.Data.Entities;
 using BobSite.Services;
+using BobSite.Site;
 using BobSite.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -9,12 +10,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BobSite.Areas.Admin.Pages.Shop;
 
+/// <summary>
+/// Adds, deletes and reorders shop links. There is no screen here: the links are shown and managed in their tiles on the
+/// Shop page's admin screen (Content/Edit?key=Shop), whose forms post to these handlers and come back to it.
+/// </summary>
 public class IndexModel(AppDbContext db, ITenantContext tenant, ContentAdminService contentAdmin) : PageModel
 {
-    public record LinkRow(int Id, ShopCategory Category, string Label, string Url, bool IsEnabled, int SortOrder);
-
-    public List<LinkRow> Links { get; private set; } = [];
-
     [BindProperty]
     public NewLinkInput Input { get; set; } = new();
 
@@ -32,7 +33,10 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, ContentAdminServ
         public string Label { get; set; } = "";
     }
 
-    public async Task OnGetAsync() => await LoadAsync();
+    /// <summary>The old "Shop links" page: the links are on the Shop page now.</summary>
+    public IActionResult OnGet() => BackToShop();
+
+    private RedirectToPageResult BackToShop() => RedirectToPage("/Content/Edit", new { key = PageKeys.Shop });
 
     public async Task<IActionResult> OnPostAddAsync()
     {
@@ -43,8 +47,8 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, ContentAdminServ
 
         if (!ModelState.IsValid)
         {
-            await LoadAsync();
-            return Page();
+            StatusMessage = "Error: " + string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct());
+            return BackToShop();
         }
 
         var nextOrder = await db.ShopLinks.Where(l => l.Category == Input.Category).Select(l => (int?)l.SortOrder).MaxAsync() ?? 0;
@@ -54,8 +58,8 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, ContentAdminServ
 
         await contentAdmin.SaveShopLinkTextAsync(link, tenant.Current.DefaultCulture, Input.Label, null);
 
-        StatusMessage = "Link added. Add a description and translations below if you like.";
-        return RedirectToPage("Edit", new { id = link.Id });
+        StatusMessage = "Link added. Use its Edit button to add a description or translations.";
+        return BackToShop();
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(int id)
@@ -66,7 +70,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, ContentAdminServ
         db.ShopLinks.Remove(link);
         await db.SaveChangesAsync();
         StatusMessage = "Link deleted.";
-        return RedirectToPage();
+        return BackToShop();
     }
 
     public async Task<IActionResult> OnPostMoveAsync(int id, int direction)
@@ -83,19 +87,6 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, ContentAdminServ
             for (var i = 0; i < siblings.Count; i++) siblings[i].SortOrder = (i + 1) * 10;
             await db.SaveChangesAsync();
         }
-        return RedirectToPage();
-    }
-
-    private async Task LoadAsync()
-    {
-        ViewData["AdminSection"] = "shop";
-        var culture = tenant.Current.DefaultCulture;
-        Links = await db.ShopLinks.AsNoTracking()
-            .OrderBy(l => l.Category).ThenBy(l => l.SortOrder).ThenBy(l => l.Id)
-            .Select(l => new LinkRow(
-                l.Id, l.Category,
-                l.Translations.Where(t => t.Culture == culture).Select(t => t.Label).FirstOrDefault() ?? "",
-                l.Url, l.IsEnabled, l.SortOrder))
-            .ToListAsync();
+        return BackToShop();
     }
 }
