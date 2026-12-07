@@ -8,6 +8,8 @@
     var otherLanguages = Model.Cultures.Count - 1;
     var manual = Model.SortMode == EntrySortMode.Manual;
     var usesDates = Model.SortMode.UsesDates() || Model.ShownOn.Count > 0;
+    var single = Model.Definition.SingleEntry;
+    var tiles = Model.Definition.ChildrenAsTiles;
 }
 
 <partial name="_StatusMessage" model="Model.StatusMessage" />
@@ -66,8 +68,8 @@
 {
     <div class="admin-card">
         <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-            <h2 class="h5 mb-0">Entries</h2>
-            <a class="btn btn-primary" asp-page="/Content/Entry" asp-route-key="@Model.Key">+ Add entry</a>
+            <h2 class="h5 mb-0">@(single ? "Videos" : "Entries")</h2>
+            <a class="btn btn-primary" asp-page="/Content/Entry" asp-route-key="@Model.Key">@(single ? "Edit videos" : "+ Add entry")</a>
         </div>
 
         @if (Model.ShownOn.Count > 0)
@@ -78,8 +80,23 @@
                 @Model.ShownOn[^1].DefaultTitle (most recent first). On the site the two are a toggle on one Live Shows page.
             </p>
         }
+        else if (single)
+        {
+            <p class="text-secondary small">
+                This page is one permanent panel: a grid of YouTube videos, three across on a computer screen, that visitors play on the page.
+                Click <strong>Edit videos</strong> to add, remove or reorder them, or to give the grid a heading.
+            </p>
+        }
         else
         {
+        if (tiles)
+        {
+            <p class="text-secondary small">
+                Entries here are optional, as an introduction. Below them visitors see the
+                @string.Join(" and ", Model.TitleSections.Skip(1).Select(t => t.Page.DefaultTitle)) tiles, holding the links set under
+                <a asp-page="/Shop/Index">Shop links</a>. A tile with no links isn't shown.
+            </p>
+        }
         <form method="post" asp-page-handler="Sort" asp-route-key="@Model.Key" class="row g-2 align-items-center mb-3">
             <div class="col-auto"><label for="sort-mode" class="col-form-label">Order entries by</label></div>
             <div class="col-auto">
@@ -118,7 +135,7 @@
 
         @if (Model.Entries.Count == 0)
         {
-            <p class="text-secondary mb-0">No entries yet. Visitors will just see the page title.</p>
+            <p class="text-secondary mb-0">@(single ? "No videos yet. Click Edit videos to add some." : "No entries yet. Visitors will just see the page title.")</p>
         }
         else
         {
@@ -146,7 +163,7 @@
                                 @(entry.Snippet.Length > 0 ? entry.Snippet : "(no text)")
                             </a>
                             <div class="entry-card-meta small text-secondary">
-                                @entry.RowCount row@(entry.RowCount == 1 ? "" : "s")@(entry.PictureCount > 0 ? $", {entry.PictureCount} picture" + (entry.PictureCount == 1 ? "" : "s") : "")
+                                @entry.RowCount row@(entry.RowCount == 1 ? "" : "s")@(entry.PictureCount > 0 ? $", {entry.PictureCount} picture" + (entry.PictureCount == 1 ? "" : "s") : "")@(entry.VideoCount > 0 ? $", {entry.VideoCount} video" + (entry.VideoCount == 1 ? "" : "s") : "")
                                 @if (Model.ShownOn.Count > 0 && entry.ExpiryDate is { } gigDate)
                                 {
                                     <span>&middot; Gig date @gigDate.ToString("ddd d MMM yyyy")</span>
@@ -176,7 +193,7 @@
                             }
                         </div>
                         <div class="entry-card-actions">
-                            @if (manual)
+                            @if (manual && !single)
                             {
                                 <form method="post" asp-page-handler="Move" asp-route-key="@Model.Key" asp-route-id="@entry.Id" asp-route-direction="-1" class="d-inline">
                                     <button class="btn btn-sm btn-light" disabled="@(i == 0)" aria-label="Move up" title="Move up">&uarr;</button>
@@ -186,9 +203,12 @@
                                 </form>
                             }
                             <a class="btn btn-sm btn-outline-primary" asp-page="/Content/Entry" asp-route-key="@Model.Key" asp-route-id="@entry.Id">Edit</a>
-                            <form method="post" asp-page-handler="Delete" asp-route-key="@Model.Key" asp-route-id="@entry.Id" class="d-inline">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this entry? This can't be undone.">Delete</button>
-                            </form>
+                            @if (!single)
+                            {
+                                <form method="post" asp-page-handler="Delete" asp-route-key="@Model.Key" asp-route-id="@entry.Id" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Delete this entry? This can't be undone.">Delete</button>
+                                </form>
+                            }
                         </div>
                     </li>
                 }
@@ -229,7 +249,15 @@
     var titleSection = Model.TitleSections[s];
     var pageKey = titleSection.Page.Key;
     var isLabel = s > 0;
-    if (s == 1)
+    if (s == 1 && tiles)
+    {
+        <h2 class="h5 mt-4">Tile headings</h2>
+        <p class="text-secondary small mb-2">
+            Below the entries, visitors see a tile for each kind of link, side by side. These are the tiles' headings.
+            The links in them are set under <a asp-page="/Shop/Index">Shop links</a>.
+        </p>
+    }
+    else if (s == 1)
     {
         <h2 class="h5 mt-4">Toggle labels</h2>
         <p class="text-secondary small mb-2">
@@ -238,7 +266,7 @@
     }
     if (isLabel)
     {
-        <h3 class="h6 mt-3 mb-2">@titleSection.Page.DefaultTitle button</h3>
+        <h3 class="h6 mt-3 mb-2">@titleSection.Page.DefaultTitle @(tiles ? "tile" : "button")</h3>
     }
 
     <ul class="nav nav-tabs" role="tablist">

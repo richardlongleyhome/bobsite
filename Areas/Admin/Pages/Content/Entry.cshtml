@@ -1,7 +1,7 @@
 @page
 @model EntryModel
 @{
-    ViewData["Title"] = (Model.IsNew ? "New entry" : "Edit entry") + " | " + Model.Definition.DefaultTitle;
+    ViewData["Title"] = Model.Heading + " | " + Model.Definition.DefaultTitle;
 }
 
 @if (Model.Done && Model.StatusMessage is { Length: > 0 } done && !done.StartsWith("Error", StringComparison.OrdinalIgnoreCase))
@@ -23,13 +23,13 @@ else
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a asp-page="/Index">Pages</a></li>
         <li class="breadcrumb-item"><a asp-page="/Content/Edit" asp-route-key="@Model.Key">@Model.Definition.DefaultTitle</a></li>
-        <li class="breadcrumb-item active" aria-current="page">@(Model.IsNew ? "New entry" : "Edit entry")</li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Heading</li>
     </ol>
 </nav>
 
 @* Outside the form so it stays at the top of the screen for the whole editor; the buttons submit the form by its id. *@
 <div class="ee-actionbar">
-    <h1 class="h4 mb-0 me-auto">@(Model.IsNew ? "New entry" : "Edit entry") <small class="text-secondary">&middot; @Model.Definition.DefaultTitle</small></h1>
+    <h1 class="h4 mb-0 me-auto">@Model.Heading <small class="text-secondary">&middot; @Model.Definition.DefaultTitle</small></h1>
     <a class="btn btn-outline-secondary" asp-page="/Content/Edit" asp-route-key="@Model.Key" data-leave>Back</a>
     @if (Model.HasOtherLanguages)
     {

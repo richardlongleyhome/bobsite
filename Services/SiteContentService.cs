@@ -20,17 +20,29 @@ public sealed record RowView(RowFormat Format, IReadOnlyList<ItemView> Items);
 /// <param name="Heading">Gallery items in a one-item row: the heading (plain text) in the visitor's language; empty for none.</param>
 /// <param name="Align">Gallery heading alignment: "left", "center" or "right".</param>
 /// <param name="HeadingStyle">Gallery heading colour/font/size as a style attribute (values from the allow-lists); null for none.</param>
+/// <param name="Videos">Video items: the YouTube videos, in order. Heading, Align and HeadingStyle work as for galleries.</param>
 public sealed record ItemView(ItemType Type, string Html, string? ImageUrl, int? Width, int? Height, string Alt, string? Link,
-    IReadOnlyList<PhotoView>? Photos = null, string Heading = "", string Align = "center", string? HeadingStyle = null);
+    IReadOnlyList<PhotoView>? Photos = null, string Heading = "", string Align = "center", string? HeadingStyle = null,
+    IReadOnlyList<VideoView>? Videos = null);
 
 public sealed record PhotoView(string Url, string ThumbUrl, int? Width, int? Height, string Alt);
+
+/// <summary>A YouTube video: its id (checked on save: 11 letters, digits, - or _) and optional title.</summary>
+public sealed record VideoView(string YouTubeId, string Title)
+{
+    public string ThumbnailUrl => $"https://i.ytimg.com/vi/{YouTubeId}/hqdefault.jpg";
+    public string WatchUrl => $"https://www.youtube.com/watch?v={YouTubeId}";
+    /// <summary>The privacy-enhanced player: YouTube sets no cookies until the video is played.</summary>
+    public string EmbedUrl => $"https://www.youtube-nocookie.com/embed/{YouTubeId}?autoplay=1&rel=0";
+}
 
 /// <param name="ShowPostedDate">Whether each entry shows its posted date (pages sorted by posted date, such as News).</param>
 /// <param name="Font">Font stack for text with no font of its own (the page's, else the band's); null = the site's standard font.</param>
 public sealed record EntryListView(IReadOnlyList<EntryView> Entries, bool ShowPostedDate, string? Font = null);
 
 /// <param name="ChildrenAsToggle">Show as one menu link; the children are a toggle on the page itself (Live Shows).</param>
-public sealed record MenuItem(string Key, string Title, string RazorPage, IReadOnlyList<MenuItem> Children, bool ChildrenAsToggle = false);
+/// <param name="ChildrenOnPage">Show as one menu link, with no dropdown: the children are a toggle or tiles on the page itself (Live Shows, Shop).</param>
+public sealed record MenuItem(string Key, string Title, string RazorPage, IReadOnlyList<MenuItem> Children, bool ChildrenAsToggle = false, bool ChildrenOnPage = false);
 
 public sealed record ShopLinkView(int Id, string Label, string Description, string Url);
 
@@ -126,6 +138,10 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
                     i.Photos.Select(p => new PhotoView(MediaService.UrlFor(p.Image), MediaService.UrlFor(p.Thumb), p.Width, p.Height, p.Alt ?? "")).ToList(),
                     r.Format == RowFormat.One ? TextFor(i.Id) : "",
                     i.Align ?? "center", HeadingStyleOf(i)),
+                ItemType.Videos when i.Videos is { Count: > 0 } => new ItemView(ItemType.Videos, "", null, null, null, "", null, null,
+                    r.Format == RowFormat.One ? TextFor(i.Id) : "",
+                    i.Align ?? "center", HeadingStyleOf(i),
+                    i.Videos.Where(v => EntryJson.IsYouTubeId(v.YouTubeId)).Select(v => new VideoView(v.YouTubeId, v.Title ?? "")).ToList()),
                 _ => new ItemView(ItemType.Empty, "", null, null, null, "", null),
             }).ToList())).ToList();
 
@@ -164,7 +180,7 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             // A group with nothing switched on underneath it is hidden.
             if (def.IsGroup && children.Count == 0) continue;
 
-            menu.Add(new MenuItem(def.Key, Title(def), def.RazorPage, children, def.ChildrenAsToggle));
+            menu.Add(new MenuItem(def.Key, Title(def), def.RazorPage, children, def.ChildrenAsToggle, def.ChildrenOnPage));
         }
         return menu;
     }

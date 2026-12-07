@@ -79,4 +79,32 @@
         dialog.showModal();
         dialog.querySelector(links.length > 1 ? '.lightbox-next' : '.lightbox-close').focus();
     });
+    // ---- Videos ----------------------------------------------------------------
+    // Each video is a thumbnail linking to YouTube ([data-video-embed]). Clicking one swaps it for YouTube's player,
+    // playing in the same spot; starting another puts the first back to its thumbnail, so only one plays at a time.
+    let playing = null; // { frame, thumb }
+
+    function stopPlaying() {
+        if (!playing) return;
+        playing.frame.replaceWith(playing.thumb);
+        playing = null;
+    }
+
+    document.addEventListener('click', e => {
+        const thumb = e.target.closest('[data-video-embed]');
+        if (!thumb || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        stopPlaying();
+        const frame = document.createElement('iframe');
+        frame.className = 'video-player';
+        frame.src = thumb.dataset.videoEmbed;
+        frame.title = thumb.dataset.videoTitle || 'Video';
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        frame.allowFullscreen = true;
+        // YouTube's player needs to know which site it is on.
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        thumb.replaceWith(frame);
+        playing = { frame, thumb };
+        frame.focus();
+    });
 })();

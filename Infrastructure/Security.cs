@@ -67,6 +67,8 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IConfigurati
             "style-src-attr 'unsafe-inline'; " +
             "script-src 'self'; " +
             "font-src 'self'; " +
+            // YouTube videos (page editor's video grids) play in the privacy-enhanced player, loaded only when clicked.
+            "frame-src https://www.youtube-nocookie.com; " +
             "connect-src 'self'; " +
             "frame-ancestors 'none'; " +
             "base-uri 'self'; " +

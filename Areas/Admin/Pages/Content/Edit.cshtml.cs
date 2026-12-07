@@ -92,17 +92,17 @@ public class EditModel(
     /// have no edit page of their own: their titles are the toggle's labels, edited with the group.
     /// </summary>
     private static List<PageDefinition> TitlePages(PageDefinition def) =>
-        def.ChildrenAsToggle ? [def, .. SiteMap.ChildrenOf(def.Key)] : [def];
+        def.ChildrenOnPage ? [def, .. SiteMap.ChildrenOf(def.Key)] : [def];
 
     /// <summary>The toggle group a sub-page belongs to, if it is edited there.</summary>
     private static PageDefinition? ToggleGroupOf(PageDefinition def) =>
-        def.ParentKey is not null && SiteMap.Get(def.ParentKey) is { ChildrenAsToggle: true } parent ? parent : null;
+        def.ParentKey is not null && SiteMap.Get(def.ParentKey) is { ChildrenOnPage: true } parent ? parent : null;
 
     /// <param name="Snippet">The start of the entry's text, enough to tell entries apart.</param>
     public record EntrySummary(
         int Id, string? ThumbnailUrl, string Snippet, int RowCount, int PictureCount,
         DateOnly PostedDate, DateOnly? ExpiryDate, bool IsExpired, IReadOnlyDictionary<string, TranslationState> Languages,
-        string? Group = null);
+        string? Group = null, int VideoCount = 0);
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -160,7 +160,7 @@ public class EditModel(
 
     public async Task<IActionResult> OnPostSortAsync(EntrySortMode mode)
     {
-        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || def.FixedSort || !Enum.IsDefined(mode)) return NotFound();
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || def.FixedSort || def.SingleEntry || !Enum.IsDefined(mode)) return NotFound();
         await entryAdmin.SetSortModeAsync(def, mode);
         StatusMessage = $"Entries are now sorted by {mode.Describe().ToLowerInvariant()}.";
         return RedirectToPage(new { Key });
@@ -212,14 +212,15 @@ public class EditModel(
 
     public async Task<IActionResult> OnPostMoveAsync(int id, int direction)
     {
-        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || def.SingleEntry) return NotFound();
         await entryAdmin.MoveAsync(Key, id, direction);
         return RedirectToPage(new { Key });
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(int id)
     {
-        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        // A page's one permanent entry (Music) can't be deleted; its contents are edited instead.
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || def.SingleEntry) return NotFound();
         StatusMessage = await entryAdmin.DeleteAsync(Key, id) ? "Entry deleted." : "Error: that entry no longer exists.";
         return RedirectToPage(new { Key });
     }
@@ -278,16 +279,18 @@ public class EditModel(
                 var snippet = string.Join(" ", layout.HeadingItemIds.Concat(layout.TextItemIds)
                         .Select(id => ContentSanitizer.ToPlainText(texts.GetValueOrDefault(id, ""), 200)))
                     .Trim();
-                var firstImage = layout.Items.Select(i => i.Type switch
+                var thumbnail = layout.Items.Select(i => i.Type switch
                 {
-                    ItemType.Image => i.Image,
-                    ItemType.Gallery => i.Photos?.FirstOrDefault()?.Thumb,
+                    ItemType.Image when i.Image is not null => MediaService.UrlFor(i.Image),
+                    ItemType.Gallery when i.Photos?.FirstOrDefault()?.Thumb is { } thumb => MediaService.UrlFor(thumb),
+                    ItemType.Videos when i.Videos?.FirstOrDefault()?.YouTubeId is { } video && EntryJson.IsYouTubeId(video)
+                        => $"https://i.ytimg.com/vi/{video}/mqdefault.jpg",
                     _ => null,
                 }).FirstOrDefault(f => f is not null);
 
                 Entries.Add(new EntrySummary(
                     e.Id,
-                    firstImage is null ? null : MediaService.UrlFor(firstImage),
+                    thumbnail,
                     snippet.Length > 160 ? snippet[..160] + "…" : snippet,
                     layout.Rows.Count,
                     layout.Items.Sum(i => i.Type == ItemType.Image ? 1 : i.Type == ItemType.Gallery ? i.Photos?.Count ?? 0 : 0),
@@ -295,7 +298,8 @@ public class EditModel(
                     e.ExpiryDate,
                     e.IsExpired(today),
                     EntryStatus.Languages(e, Cultures, SourceCulture),
-                    group));
+                    group,
+                    layout.Items.Sum(i => i.Type == ItemType.Videos ? i.Videos?.Count ?? 0 : 0)));
             }
         }
 

@@ -20,10 +20,12 @@
     ];
     const CSS_NAME = { one: 'one', halves: 'halves', thirdTwoThirds: 'third-twothirds', twoThirdsThird: 'twothirds-third', thirds: 'thirds' };
     const MARKER = 'bobsite-format-marker';
-    // Galleries take room: only a one-item row, or the 2/3 part of a two-item row (same rule as EntryJson.GalleryAllowed).
+    // Galleries and video grids take room: only a one-item row, or the 2/3 part of a two-item row (same rule as EntryJson.GalleryAllowed).
     const GALLERY_SLOT = { one: 0, thirdTwoThirds: 1, twoThirdsThird: 0 };
     const galleryAllowed = (format, index) => GALLERY_SLOT[format] === index;
+    const isWide = item => item.type === 'gallery' || item.type === 'videos';
     const MAX_PHOTOS = 200;
+    const MAX_VIDEOS = 100;
     const PHOTO_MAX_EDGE = 1600; // full photo: longest side
     const THUMB_MIN_EDGE = 400;  // thumbnail: shortest side (the grid crops it square)
     // Preset text colours, chosen to read well on the site's dark panels. "More colours…" allows any colour.
@@ -71,11 +73,12 @@
     function itemHasContent(item) {
         if (item.type === 'image') return true;
         if (item.type === 'gallery') return (item.photos || []).length > 0 || data.cultures.some(c => (state.texts[c.code][item.id] || '').trim() !== '');
+        if (item.type === 'videos') return (item.videos || []).length > 0 || data.cultures.some(c => (state.texts[c.code][item.id] || '').trim() !== '');
         if (item.type !== 'text') return false;
         return data.cultures.some(c => textIsNonEmpty(state.texts[c.code][item.id]));
     }
-    // Galleries in one-item rows have a heading, stored per language like text.
-    const hasHeading = (row, item) => item.type === 'gallery' && row.format === 'one';
+    // Galleries and video grids in one-item rows have a heading, stored per language like text.
+    const hasHeading = (row, item) => isWide(item) && row.format === 'one';
     function textIsNonEmpty(html) {
         if (!html) return false;
         const div = document.createElement('div');
@@ -188,12 +191,12 @@
 
         if (isSource()) {
             const f = formatOf(row.format);
-            // A row with a gallery can only take layouts that have room for it.
-            const hasGallery = row.items.some(i => i.type === 'gallery');
+            // A row with a gallery or videos can only take layouts that have room for it.
+            const wide = row.items.find(isWide);
             const menu = el('ul', { class: 'dropdown-menu ee-fmt-menu' },
                 ...FORMATS.map(opt => {
-                    const blocked = hasGallery && !(opt.id in GALLERY_SLOT);
-                    const label = opt.label + (blocked ? ' (no room for a gallery)' : '');
+                    const blocked = !!wide && !(opt.id in GALLERY_SLOT);
+                    const label = opt.label + (blocked ? (wide.type === 'videos' ? ' (no room for videos)' : ' (no room for a gallery)') : '');
                     return el('li', null,
                         el('button', { type: 'button', class: 'dropdown-item' + (opt.id === row.format ? ' active' : ''), 'data-act': 'format', 'data-format': opt.id, title: label, 'aria-label': label, disabled: blocked },
                             formatDiagram(opt.id), el('span', { class: 'ee-fmt-label', text: label })));
@@ -227,6 +230,9 @@
                     el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-image', text: 'Picture' }),
                     galleryAllowed(row.format, index)
                         ? el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-gallery', text: 'Gallery', title: 'A grid of photos that visitors can click to see full size' })
+                        : null,
+                    galleryAllowed(row.format, index)
+                        ? el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'make-videos', text: 'Videos', title: 'A grid of YouTube videos that visitors can play on the page' })
                         : null));
             } else {
                 box.append(el('span', { class: 'text-secondary small', text: '(empty)' }));
@@ -258,6 +264,7 @@
         }
 
         if (item.type === 'gallery') return renderGallery(item, row, box);
+        if (item.type === 'videos') return renderVideos(item, row, box);
 
         // picture
         const img = el('img', { src: '/media/' + item.image, alt: item.alt || '', width: item.width || null, height: item.height || null });
@@ -286,27 +293,7 @@
     // languages; on the other language tabs only the heading is translated.
     function renderGallery(item, row, box) {
         const photos = item.photos || (item.photos = []);
-        const align = item.align || 'center';
-
-        if (hasHeading(row, item)) {
-            const input = el('input', {
-                type: 'text', class: 'form-control ee-gallery-heading ee-align-' + align, maxlength: 200, lang: state.lang,
-                'data-heading': item.id, 'aria-label': 'Gallery heading',
-                placeholder: isSource() ? 'Gallery heading (optional)' : 'Translation of the heading',
-            });
-            input.value = state.texts[state.lang][item.id] || '';
-            styleHeadingInput(input, item);
-            const line = el('div', { class: 'ee-gallery-head' }, input);
-            if (isSource()) {
-                line.append(el('div', { class: 'btn-group btn-group-sm', role: 'group', 'aria-label': 'Heading alignment' },
-                    ...[['left', '&#8676;', 'Align heading left'], ['center', '&#8596;', 'Centre heading'], ['right', '&#8677;', 'Align heading right']].map(([value, icon, title]) =>
-                        el('button', { type: 'button', class: 'btn btn-light' + (value === align ? ' active' : ''), 'data-act': 'gallery-align', 'data-align': value, title, 'aria-label': title, 'aria-pressed': value === align ? 'true' : 'false', html: icon }))));
-            } else {
-                const src = (state.texts[data.source][item.id] || '').trim();
-                if (src) line.append(el('div', { class: 'ee-source w-100', text: 'Original (' + data.source.toUpperCase() + '): ' + src }));
-            }
-            box.append(line);
-        }
+        renderHeading(item, row, box, 'Gallery heading');
 
         if (photos.length === 0) {
             box.append(el('div', { class: 'ee-gallery-empty text-secondary small', text: isSource() ? 'No photos yet. Add as many as you like; you can choose several at once.' : 'No photos yet.' }));
@@ -332,12 +319,106 @@
         return box;
     }
 
+    // The optional heading of a gallery or video grid in a one-item row: translated per language, aligned and styled as a whole.
+    function renderHeading(item, row, box, label) {
+        if (!hasHeading(row, item)) return;
+        const align = item.align || 'center';
+        const input = el('input', {
+            type: 'text', class: 'form-control ee-gallery-heading ee-align-' + align, maxlength: 200, lang: state.lang,
+            'data-heading': item.id, 'aria-label': label,
+            placeholder: isSource() ? label + ' (optional)' : 'Translation of the heading',
+        });
+        input.value = state.texts[state.lang][item.id] || '';
+        styleHeadingInput(input, item);
+        const line = el('div', { class: 'ee-gallery-head' }, input);
+        if (isSource()) {
+            line.append(el('div', { class: 'btn-group btn-group-sm', role: 'group', 'aria-label': 'Heading alignment' },
+                ...[['left', '&#8676;', 'Align heading left'], ['center', '&#8596;', 'Centre heading'], ['right', '&#8677;', 'Align heading right']].map(([value, icon, title]) =>
+                    el('button', { type: 'button', class: 'btn btn-light' + (value === align ? ' active' : ''), 'data-act': 'gallery-align', 'data-align': value, title, 'aria-label': title, 'aria-pressed': value === align ? 'true' : 'false', html: icon }))));
+        } else {
+            const src = (state.texts[data.source][item.id] || '').trim();
+            if (src) line.append(el('div', { class: 'ee-source w-100', text: 'Original (' + data.source.toUpperCase() + '): ' + src }));
+        }
+        box.append(line);
+    }
+
+    // A video grid: optional heading (one-item rows only), then YouTube videos in order. Videos and their titles are
+    // shared by all languages; on the other language tabs only the heading is translated.
+    function renderVideos(item, row, box) {
+        const videos = item.videos || (item.videos = []);
+        renderHeading(item, row, box, 'Video heading');
+
+        if (videos.length === 0) {
+            box.append(el('div', { class: 'ee-gallery-empty text-secondary small', text: isSource() ? 'No videos yet. Click "+ Add video" and paste a YouTube link.' : 'No videos yet.' }));
+        } else {
+            box.append(el('ol', { class: 'ee-video-list list-unstyled' }, ...videos.map((v, i) => el('li', { class: 'ee-video', 'data-video': i },
+                el('div', { class: 'ee-video-thumb' }, el('img', { src: 'https://i.ytimg.com/vi/' + v.youTubeId + '/mqdefault.jpg', alt: '' })),
+                el('div', { class: 'ee-video-title small' + (v.title ? '' : ' text-secondary'), text: (i + 1) + '. ' + (v.title || '(no title)') }),
+                isSource() ? el('div', { class: 'ee-photo-tools' },
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'video-left', disabled: i === 0, title: 'Move earlier', 'aria-label': 'Move video ' + (i + 1) + ' earlier', html: '&larr;' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'video-title', title: 'Title', 'aria-label': 'Title of video ' + (i + 1), html: '&#9998;' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light', 'data-act': 'video-right', disabled: i === videos.length - 1, title: 'Move later', 'aria-label': 'Move video ' + (i + 1) + ' later', html: '&rarr;' }),
+                    el('button', { type: 'button', class: 'btn btn-sm btn-light text-danger', 'data-act': 'video-remove', title: 'Remove video', 'aria-label': 'Remove video ' + (i + 1), html: '&times;' }))
+                    : null))));
+        }
+
+        box.append(el('div', { class: 'small text-secondary', text: videos.length + ' video' + (videos.length === 1 ? '' : 's') }));
+        if (isSource()) {
+            box.append(el('div', { class: 'ee-item-tools align-items-center' },
+                el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary', 'data-act': 'video-add', disabled: videos.length >= MAX_VIDEOS, text: '+ Add video' }),
+                el('span', { class: 'small text-secondary', 'data-video-status': item.id }),
+                // On a page that is just its videos (Music), the grid stays; it can still be emptied.
+                data.singleEntry ? null : el('button', { type: 'button', class: 'btn btn-sm btn-link text-danger ms-auto', 'data-act': 'item-clear', text: 'Remove videos' })));
+        }
+        return box;
+    }
+
+    // The 11-character video id from any usual form of YouTube link (watch?v=, youtu.be/, shorts/, embed/, live/), or a bare id.
+    function youTubeId(text) {
+        const valid = id => !!id && /^[A-Za-z0-9_-]{11}$/.test(id);
+        if (valid(text)) return text;
+        let url;
+        try { url = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text); } catch { return null; }
+        const host = url.hostname.toLowerCase().replace(/^(www\.|m\.|music\.)/, '');
+        let id = null;
+        if (host === 'youtu.be') id = url.pathname.split('/')[1];
+        else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+            id = url.searchParams.get('v');
+            if (!id) { const m = url.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/]+)/); if (m) id = m[1]; }
+        }
+        return valid(id) ? id : null;
+    }
+
+    async function addVideo(item) {
+        const text = await AdminUi.askText('Paste the link to a YouTube video (from its Share button, or the address bar while it plays).', '', { ok: 'Add video' });
+        if (text == null || !text.trim()) return;
+        const id = youTubeId(text.trim());
+        if (!id) { AdminUi.notice('That doesn\'t look like a link to a YouTube video. Copy it from the video\'s Share button and try again.', 'error'); return; }
+        if (item.videos.some(v => v.youTubeId === id) &&
+            !await AdminUi.ask('This video is already in the grid. Add it again?', { ok: 'Add again' })) return;
+
+        const status = root.querySelector('[data-video-status="' + item.id + '"]');
+        if (status) status.textContent = 'Checking with YouTube…';
+        let title = '';
+        try {
+            const res = await fetch(data.videoInfoUrl + '&id=' + encodeURIComponent(id), { headers: { Accept: 'application/json' } });
+            const info = res.ok ? await res.json() : {};
+            if (info.error) { if (status) status.textContent = ''; AdminUi.notice(info.error, 'error'); return; }
+            title = info.title || '';
+        } catch {
+            // YouTube (or the site) couldn't be reached: add the video anyway; a title can be typed in.
+        }
+        item.videos.push({ youTubeId: id, title });
+        markDirty(); render();
+        if (!title) AdminUi.notice('Video added. YouTube didn\'t give its title; use the pencil button to type one if you like.');
+    }
+
     function renderFooter() {
         const foot = el('div', { class: 'ee-footer' });
         if (isSource()) {
             foot.append(
                 el('button', { type: 'button', class: 'btn btn-outline-primary', 'data-act': 'row-add', text: '+ Add row' }),
-                el('span', { class: 'form-text ms-2', text: 'Rows make up this one entry and show together in one panel. For a separate item (such as another news story), go Back and add a new entry.' }));
+                el('span', { class: 'form-text ms-2', text: data.singleEntry ? 'This page is a single panel. Rows can add text above or below the videos.' : 'Rows make up this one entry and show together in one panel. For a separate item (such as another news story), go Back and add a new entry.' }));
         } else {
             foot.append(el('span', { class: 'form-text', text: 'Rows and pictures are shared by all languages; change them on the ' + nameOf(data.source) + ' tab. Only the text is translated.' }));
             if (data.canTranslate) {
@@ -417,6 +498,37 @@
             case 'gallery-add':
                 pickPhotos(item);
                 break;
+            case 'make-videos':
+                Object.assign(item, { type: 'videos', videos: [], align: 'center' });
+                markDirty(); render();
+                break;
+            case 'video-add':
+                addVideo(item);
+                break;
+            case 'video-left':
+            case 'video-right': {
+                const i = Number(target.closest('[data-video]').dataset.video), j = i + (target.dataset.act === 'video-left' ? -1 : 1);
+                if (j < 0 || j >= item.videos.length) return;
+                [item.videos[i], item.videos[j]] = [item.videos[j], item.videos[i]];
+                markDirty(); render();
+                break;
+            }
+            case 'video-remove': {
+                const i = Number(target.closest('[data-video]').dataset.video);
+                const name = item.videos[i].title ? '"' + item.videos[i].title + '"' : 'video ' + (i + 1);
+                if (!await AdminUi.ask('Remove ' + name + ' from the page?', { ok: 'Remove video', danger: true })) return;
+                item.videos.splice(i, 1);
+                markDirty(); render();
+                break;
+            }
+            case 'video-title': {
+                const v = item.videos[Number(target.closest('[data-video]').dataset.video)];
+                const text = await AdminUi.askText('Title shown under the video (the same in every language). Leave it empty for none.', v.title || '', { ok: 'Save title' });
+                if (text == null) return;
+                v.title = text.trim().slice(0, 200);
+                markDirty(); render();
+                break;
+            }
             case 'gallery-align':
                 item.align = target.dataset.align;
                 markDirty(); render();
@@ -440,10 +552,10 @@
                 openDetails(item.photos[Number(target.closest('[data-photo]').dataset.photo)], false);
                 break;
             case 'item-clear': {
-                const what = { image: 'this picture', gallery: 'this gallery and all its photos', text: 'this text' }[item.type] || 'this item';
+                const what = { image: 'this picture', gallery: 'this gallery and all its photos', videos: 'these videos', text: 'this text' }[item.type] || 'this item';
                 if (itemHasContent(item) && !await AdminUi.ask('Remove ' + what + '?' + (item.type !== 'image' && data.cultures.length > 1 ? ' (In every language.)' : ''), { ok: 'Remove', danger: true })) return;
                 dropTexts([item.id]);
-                Object.assign(item, { type: 'empty', image: undefined, width: undefined, height: undefined, alt: undefined, link: undefined, photos: undefined, align: undefined });
+                Object.assign(item, { type: 'empty', image: undefined, width: undefined, height: undefined, alt: undefined, link: undefined, photos: undefined, videos: undefined, align: undefined });
                 markDirty(); render();
                 break;
             }
@@ -508,7 +620,7 @@
     async function setFormat(row, formatId) {
         const f = formatOf(formatId);
         if (f.id === row.format) return;
-        const gallery = row.items.find(i => i.type === 'gallery');
+        const gallery = row.items.find(isWide); // a gallery or video grid
         if (gallery) {
             // Keep the gallery in the part of the new layout that has room for it (the menu blocks layouts with none).
             if (!(f.id in GALLERY_SLOT)) return;
@@ -516,7 +628,7 @@
             const keep = others.slice(0, f.count - 1);
             const dropped = others.slice(f.count - 1);
             if (dropped.some(itemHasContent) &&
-                !await AdminUi.ask('This layout has room for the gallery only. The other item in this row will be removed. Continue?', { ok: 'Change layout', danger: true })) return;
+                !await AdminUi.ask('This layout has room for the ' + (gallery.type === 'videos' ? 'videos' : 'gallery') + ' only. The other item in this row will be removed. Continue?', { ok: 'Change layout', danger: true })) return;
             dropTexts(dropped.map(i => i.id));
             while (keep.length < f.count - 1) keep.push(newItem());
             keep.splice(GALLERY_SLOT[f.id], 0, gallery);
@@ -702,7 +814,7 @@
         } else if (cmd === 'removeFormat') {
             setHeadingStyle(h, { headingColor: '', headingFont: '', headingSize: '' });
         } else {
-            AdminUi.notice('A gallery heading takes a font, size, colour and alignment for the whole heading. Bold, lists and links are for text items.');
+            AdminUi.notice('A gallery or video heading takes a font, size, colour and alignment for the whole heading. Bold, lists and links are for text items.');
             h.input.focus();
         }
     }

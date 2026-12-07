@@ -101,6 +101,12 @@ builder.Services.AddScoped<SocialLinkService>();
 builder.Services.AddScoped<MailingListService>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<BandProvisioning>();
+// Looks up a YouTube video's title when it is added in the page editor (only the video id is sent).
+builder.Services.AddHttpClient<YouTubeLookup>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(6);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("BobSite/1.0");
+});
 
 builder.Services.Configure<TranslationOptions>(config.GetSection(TranslationOptions.Section));
 switch (config.GetValue($"{TranslationOptions.Section}:Provider", "None")?.ToLowerInvariant())

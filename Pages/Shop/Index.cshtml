@@ -1,2 +1,16 @@
 @page
 @model IndexModel
+
+<partial name="_PageContent" model="Model" />
+@if (Model.Tiles.Count > 0)
+{
+    <div class="shop-tiles">
+        @foreach (var tile in Model.Tiles)
+        {
+            <section class="shop-tile content-panel">
+                <h2 class="shop-tile-heading">@tile.Heading</h2>
+                <partial name="_ShopLinks" model="tile.Links" />
+            </section>
+        }
+    </div>
+}

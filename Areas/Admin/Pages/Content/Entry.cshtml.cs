@@ -21,6 +21,7 @@ public class EntryModel(
     EntryAdminService entryAdmin,
     MediaService media,
     ITranslationService translator,
+    YouTubeLookup youTube,
     ILogger<EntryModel> logger) : PageModel
 {
     [BindProperty(SupportsGet = true)]
@@ -53,6 +54,9 @@ public class EntryModel(
 
     public PageDefinition Definition { get; private set; } = default!;
     public bool IsNew => Id is null or 0;
+
+    /// <summary>"New entry" / "Edit entry"; on a page with one permanent entry (Music), "Edit videos".</summary>
+    public string Heading => Definition.SingleEntry ? "Edit videos" : IsNew ? "New entry" : "Edit entry";
     public bool ShowDates { get; private set; }
 
     /// <summary>Live Shows: entries are gigs, shown under Upcoming or Past by their date.</summary>
@@ -73,6 +77,10 @@ public class EntryModel(
     public async Task<IActionResult> OnGetAsync()
     {
         if (!await LoadPageAsync()) return NotFound();
+
+        // A page with one permanent entry (Music) always opens that entry.
+        if (IsNew && Definition.SingleEntry && await entryAdmin.FirstIdAsync(Key) is { } only)
+            return RedirectToPage(new { Key, Id = only, Lang });
 
         PageEntry? entry = null;
         if (!IsNew && (entry = await entryAdmin.FindAsync(Key, Id!.Value)) is null) return NotFound();
@@ -143,6 +151,14 @@ public class EntryModel(
         return RedirectToPage(new { Key, Id = saved.Id, Lang, Done = translated ? (bool?)null : true });
     }
 
+    /// <summary>A YouTube video's title, for the editor when a video is added: { title } or { error }.</summary>
+    public async Task<IActionResult> OnGetVideoInfoAsync(string? id)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
+        var info = await youTube.LookupAsync(id ?? "", HttpContext.RequestAborted);
+        return new JsonResult(new { title = info.Title, error = info.Error });
+    }
+
     /// <summary>Receives a picture that the browser has already resized. Returns JSON for the editor.</summary>
     public async Task<IActionResult> OnPostUploadAsync(IFormFile? file, int width, int height)
     {
@@ -162,7 +178,7 @@ public class EntryModel(
 
     private void LoadStored(PageEntry? entry)
     {
-        var layout = entry is null ? EntryLayout.CreateDefault() : EntryJson.DeserializeLayout(entry.LayoutJson);
+        var layout = entry is null ? (Definition.SingleEntry ? EntryLayout.CreateVideos() : EntryLayout.CreateDefault()) : EntryJson.DeserializeLayout(entry.LayoutJson);
         var texts = tenant.Current.Cultures.ToDictionary(
             c => c,
             c => EntryJson.DeserializeTexts(entry?.Texts.FirstOrDefault(t => t.Culture == c)?.ContentJson));
@@ -206,6 +222,8 @@ public class EntryModel(
             defaultFontName = TextStyles.NameOf(defaultFont) ?? TextStyles.StandardFontName,
             sizes = TextStyles.Sizes.Select(s => new { name = s.Name, value = s.Value }),
             uploadUrl = Url.Page("/Content/Entry", "Upload", new { key = Key }),
+            videoInfoUrl = Url.Page("/Content/Entry", "VideoInfo", new { key = Key }),
+            singleEntry = Definition.SingleEntry,
             maxUploadBytes = MediaService.MaxBytes,
         };
         // The default encoder escapes <, > and &, so this is safe inside <script type="application/json">.

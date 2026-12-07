@@ -19,7 +19,7 @@ public enum RowFormat
     Thirds,
 }
 
-public enum ItemType { Empty, Text, Image, Gallery }
+public enum ItemType { Empty, Text, Image, Gallery, Videos }
 
 /// <summary>Structure of an entry: its rows and their items. Text is stored separately per language.</summary>
 public sealed class EntryLayout
@@ -32,6 +32,12 @@ public sealed class EntryLayout
         Rows = [new EntryRow { Id = "r1", Format = RowFormat.One, Items = [new EntryItem { Id = "i1", Type = ItemType.Empty }] }],
     };
 
+    /// <summary>A new entry on a page with one permanent entry (Music): one row holding a video grid.</summary>
+    public static EntryLayout CreateVideos() => new()
+    {
+        Rows = [new EntryRow { Id = "r1", Format = RowFormat.One, Items = [new EntryItem { Id = "i1", Type = ItemType.Videos, Videos = [], Align = "center" }] }],
+    };
+
     [JsonIgnore]
     public IEnumerable<EntryItem> Items => Rows.SelectMany(r => r.Items);
 
@@ -40,14 +46,14 @@ public sealed class EntryLayout
     public IEnumerable<string> TextItemIds => Items.Where(i => i.Type == ItemType.Text).Select(i => i.Id);
 
     /// <summary>
-    /// Galleries that can have a heading (those in a one-item row): the plain-text heading is stored per
+    /// Galleries and video grids that can have a heading (those in a one-item row): the plain-text heading is stored per
     /// language under the item id, like text items.
     /// </summary>
     [JsonIgnore]
     public IEnumerable<string> HeadingItemIds => Rows
         .Where(r => r.Format == RowFormat.One)
         .SelectMany(r => r.Items)
-        .Where(i => i.Type == ItemType.Gallery)
+        .Where(i => EntryJson.IsWide(i.Type))
         .Select(i => i.Id);
 
     /// <summary>Every stored picture file the layout uses (pictures, gallery photos and their thumbnails).</summary>
@@ -84,13 +90,26 @@ public sealed class EntryItem
     /// <summary>Gallery items: the photos, in order.</summary>
     public List<GalleryPhoto>? Photos { get; set; }
 
-    /// <summary>Gallery items in a one-item row: how the heading is aligned ("left", "center" or "right").</summary>
+    /// <summary>Video items: the YouTube videos, in order.</summary>
+    public List<VideoLink>? Videos { get; set; }
+
+    /// <summary>Gallery and video items in a one-item row: how the heading is aligned ("left", "center" or "right").</summary>
     public string? Align { get; set; }
 
     /// <summary>Gallery headings: colour, font stack and size for the whole heading (shared by all languages); null = the site's.</summary>
     public string? HeadingColor { get; set; }
     public string? HeadingFont { get; set; }
     public string? HeadingSize { get; set; }
+}
+
+/// <summary>A YouTube video in a video grid. Visitors see its thumbnail, and it plays on the page when clicked.</summary>
+public sealed class VideoLink
+{
+    /// <summary>The 11-character YouTube video id (checked on save, so it is safe in URLs).</summary>
+    public string YouTubeId { get; set; } = "";
+
+    /// <summary>Shown under the thumbnail; the same in every language. Filled in from YouTube when added, and editable.</summary>
+    public string? Title { get; set; }
 }
 
 /// <summary>A photo in a gallery: the full picture, plus a small copy for the grid (both made in the browser).</summary>
@@ -109,13 +128,21 @@ public static partial class EntryJson
     public const int MaxAltLength = 300;
     public const int MaxTextItemLength = 50_000;
     public const int MaxGalleryPhotos = 200;
+    public const int MaxVideos = 100;
+    public const int MaxVideoTitleLength = 200;
     public const int MaxHeadingLength = 200;
     public static readonly string[] Alignments = ["left", "center", "right"];
 
     /// <summary>
-    /// Galleries take room, so they go only in a one-item row or in the 2/3 part of a 1/3 + 2/3 row.
+    /// Galleries and video grids take room, so they go only in a one-item row or in the 2/3 part of a 1/3 + 2/3 row.
     /// (The editor applies the same rule: GALLERY_SLOT in entry-editor.js.)
     /// </summary>
+    /// <summary>Galleries and video grids: items that need room (see <see cref="GalleryAllowed"/>) and can have a heading.</summary>
+    public static bool IsWide(ItemType type) => type is ItemType.Gallery or ItemType.Videos;
+
+    /// <summary>A YouTube video id: 11 letters, digits, - or _.</summary>
+    public static bool IsYouTubeId(string? id) => id is not null && YouTubeIdRegex().IsMatch(id);
+
     public static bool GalleryAllowed(RowFormat format, int index) => (format, index) switch
     {
         (RowFormat.One, 0) => true,
@@ -191,7 +218,7 @@ public static partial class EntryJson
                 if (!IdRegex().IsMatch(item.Id ?? "") || !ids.Add(item.Id!)) return "Invalid item id.";
                 if (!Enum.IsDefined(item.Type)) return "Invalid item type.";
 
-                if (item.Type != ItemType.Gallery || row.Format != RowFormat.One)
+                if (!IsWide(item.Type) || row.Format != RowFormat.One)
                 {
                     item.HeadingColor = null; item.HeadingFont = null; item.HeadingSize = null;
                 }
@@ -202,12 +229,26 @@ public static partial class EntryJson
                     item.HeadingFont = string.IsNullOrWhiteSpace(item.HeadingFont) ? null : TextStyles.MatchFont(item.HeadingFont);
                     item.HeadingSize = string.IsNullOrWhiteSpace(item.HeadingSize) ? null : TextStyles.MatchSize(item.HeadingSize);
                 }
-                if (item.Type != ItemType.Gallery) { item.Photos = null; item.Align = null; }
+                if (item.Type != ItemType.Gallery) item.Photos = null;
+                if (item.Type != ItemType.Videos) item.Videos = null;
+                if (!IsWide(item.Type)) item.Align = null;
+                else if (!GalleryAllowed(row.Format, index))
+                    return "Galleries and videos can only go in a one-item row, or in the 2/3 part of a two-item row.";
 
-                if (item.Type == ItemType.Gallery)
+                if (item.Type == ItemType.Videos)
                 {
-                    if (!GalleryAllowed(row.Format, index))
-                        return "A gallery can only go in a one-item row, or in the 2/3 part of a two-item row.";
+                    item.Videos ??= [];
+                    if (item.Videos.Count > MaxVideos) return $"A video grid can have at most {MaxVideos} videos.";
+                    foreach (var video in item.Videos)
+                    {
+                        if (video is null || !IsYouTubeId(video.YouTubeId)) return "A video link isn't a YouTube video. Please add it again.";
+                        video.Title = ContentSanitizer.CleanText(video.Title, MaxVideoTitleLength);
+                    }
+                    item.Align = Alignments.Contains(item.Align) ? item.Align : "center";
+                    item.Image = null; item.Width = null; item.Height = null; item.Alt = null; item.Link = null;
+                }
+                else if (item.Type == ItemType.Gallery)
+                {
                     item.Photos ??= [];
                     if (item.Photos.Count > MaxGalleryPhotos) return $"A gallery can have at most {MaxGalleryPhotos} photos.";
                     foreach (var photo in item.Photos)
@@ -245,4 +286,7 @@ public static partial class EntryJson
 
     [GeneratedRegex("^[a-z0-9]{1,16}$")]
     private static partial Regex IdRegex();
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]
+    private static partial Regex YouTubeIdRegex();
 }

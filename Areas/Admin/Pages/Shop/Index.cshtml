@@ -10,8 +10,8 @@
 <h1 class="h3 mb-3">Shop links</h1>
 <p class="text-secondary">
     Links to your Bandcamp (or other) pages. They open in a new browser tab.
-    The intro text above the links is edited on the <a asp-page="/Content/Edit" asp-route-key="ShopMusic">Shop &rsaquo; Music</a>
-    and <a asp-page="/Content/Edit" asp-route-key="ShopMerch">Shop &rsaquo; Merch</a> pages.
+    On the Shop page each category is a tile, side by side; a category with no links isn't shown.
+    The tiles' headings and any intro text above them are edited on the <a asp-page="/Content/Edit" asp-route-key="Shop">Shop</a> page.
 </p>
 
 @foreach (var category in Enum.GetValues<ShopCategory>())

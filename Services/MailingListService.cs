@@ -18,13 +18,13 @@ public sealed class MailingListService(AppDbContext db, SiteContentService siteC
 
     /// <summary>
     /// The pages that can be subscribed to: every switched-on page that has its own entries and is marked
-    /// Subscribable in the site map (so not Home, Contact or Subscribe), in menu order. The Live Shows group counts once, for all gigs.
+    /// Subscribable in the site map (so not Home, Contact or Subscribe), in menu order. Live Shows and Shop count once each.
     /// </summary>
     public async Task<IReadOnlyList<SubscribeTopic>> GetTopicsAsync()
     {
         var menu = await siteContent.GetMenuAsync();
         return menu
-            .SelectMany(m => m.Children.Count > 0 && !m.ChildrenAsToggle ? m.Children : [m])
+            .SelectMany(m => m.Children.Count > 0 && !m.ChildrenOnPage ? m.Children : [m])
             .Where(m => IsTopic(m.Key))
             .Select(m => new SubscribeTopic(m.Key, m.Title))
             .ToList();

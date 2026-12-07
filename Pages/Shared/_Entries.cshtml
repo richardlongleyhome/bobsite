@@ -57,6 +57,34 @@
                                         </ul>
                                     </div>
                                     break;
+                                case ItemType.Videos when item.Videos is { Count: > 0 }:
+                                    @* Each thumbnail links to the video on YouTube, so it works without JavaScript; site.js plays it here instead. *@
+                                    <div class="entry-item entry-videos">
+                                        @if (item.Heading.Length > 0)
+                                        {
+                                            <h2 class="gallery-heading gallery-heading-@item.Align" style="@item.HeadingStyle">@item.Heading</h2>
+                                        }
+                                        <ul class="video-grid">
+                                            @foreach (var video in item.Videos)
+                                            {
+                                                var label = video.Title.Length > 0 ? video.Title : "Video";
+                                                <li class="video-cell">
+                                                    <div class="video-frame">
+                                                        <a class="video-thumb" href="@video.WatchUrl" target="_blank" rel="noopener noreferrer"
+                                                           data-video-embed="@video.EmbedUrl" data-video-title="@label" aria-label="Play: @label">
+                                                            <img src="@video.ThumbnailUrl" alt="" loading="lazy" width="480" height="360" />
+                                                            <span class="video-play" aria-hidden="true"></span>
+                                                        </a>
+                                                    </div>
+                                                    @if (video.Title.Length > 0)
+                                                    {
+                                                        <p class="video-title">@video.Title</p>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    </div>
+                                    break;
                                 default:
                                     <div class="entry-item entry-empty" aria-hidden="true"></div>
                                     break;

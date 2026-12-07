@@ -72,6 +72,10 @@ public sealed class EntryAdminService(
     public Task<PageEntry?> FindAsync(string pageKey, int id) =>
         db.PageEntries.Include(e => e.Texts).FirstOrDefaultAsync(e => e.Id == id && e.PageKey == pageKey);
 
+    /// <summary>The id of the page's first entry, or null if it has none (for pages with one permanent entry).</summary>
+    public Task<int?> FirstIdAsync(string pageKey) =>
+        db.PageEntries.Where(e => e.PageKey == pageKey).OrderBy(e => e.SortOrder).ThenBy(e => e.Id).Select(e => (int?)e.Id).FirstOrDefaultAsync();
+
     /// <summary>Creates (when <paramref name="entry"/> is null) or updates an entry. Returns the entry, or an error message.</summary>
     public async Task<(PageEntry? Entry, string? Error)> SaveAsync(PageDefinition page, PageEntry? entry, EntrySubmission input)
     {
@@ -80,6 +84,8 @@ public sealed class EntryAdminService(
         var known = (await db.MediaFiles.Where(m => referenced.Contains(m.FileName)).Select(m => m.FileName).ToListAsync()).ToHashSet();
 
         if (EntryJson.Validate(layout, known.Contains) is { } error) return (null, error);
+        if (entry is null && page.SingleEntry && await FirstIdAsync(page.Key) is not null)
+            return (null, "This page has one entry, which already exists. Go back to the page and edit it there.");
         if (IsGigList(page))
         {
             // A gig's date decides whether it is Upcoming or Past, so it must have one. (Past gigs can be entered too.)

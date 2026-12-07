@@ -166,6 +166,6 @@ Done: entries made of rows of 1–3 text/picture/gallery items in five layouts, 
 and page), picture upload with resizing, galleries with a full-photo viewer, per-language text with auto-translation, manual or
 date ordering, expiry dates (Upcoming/Past for gigs), the entries grid, and the new News page.
 
-Next phases: page-specific features (music players, contact form), embeds (YouTube, Spotify),
+Next phases: page-specific features (contact form), embeds (Spotify; YouTube is done as video grids),
 unused-picture clean-up, password change/reset, optional 2FA. Mailing list: sending emails
 (confirmation, notifications of new entries, unsubscribe link), and translating the Subscribe form's labels.

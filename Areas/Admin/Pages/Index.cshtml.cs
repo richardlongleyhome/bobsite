@@ -33,7 +33,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
         // Parents first, each followed by its children. A toggle group's sub-pages (Live Shows: Upcoming, Past) are edited with the group,
         // so they get no row of their own; their titles (the toggle's labels) count towards the group's language status.
         var ordered = SiteMap.All.Where(d => d.ParentKey is null)
-            .SelectMany(d => d.ChildrenAsToggle ? [d] : new[] { d }.Concat(SiteMap.ChildrenOf(d.Key)));
+            .SelectMany(d => d.ChildrenOnPage ? [d] : new[] { d }.Concat(SiteMap.ChildrenOf(d.Key)));
 
         TranslationState StateOf(string pageKey, string culture)
         {
@@ -48,7 +48,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
 
         foreach (var def in ordered)
         {
-            var keys = def.ChildrenAsToggle ? [def.Key, .. SiteMap.ChildrenOf(def.Key).Select(c => c.Key)] : new List<string> { def.Key };
+            var keys = def.ChildrenOnPage ? [def.Key, .. SiteMap.ChildrenOf(def.Key).Select(c => c.Key)] : new List<string> { def.Key };
             var states = new Dictionary<string, TranslationState>();
             foreach (var culture in Cultures)
                 states[culture] = keys.Select(k => StateOf(k, culture)).MinBy(Severity);

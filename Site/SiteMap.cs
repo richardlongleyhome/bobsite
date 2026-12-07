@@ -32,6 +32,8 @@ public static class PageKeys
 /// <param name="FixedSort">The order can't be changed in the admin (gigs: each view below has its own fixed order).</param>
 /// <param name="ChildrenAsToggle">In the menu the group is one link; its sub-pages are a toggle at the top of the page.</param>
 /// <param name="Subscribable">Offered on the Subscribe page, for pages with entries (not Home, Contact or Subscribe itself).</param>
+/// <param name="SingleEntry">The page has exactly one permanent entry (Music: its videos). The admin edits it directly; there is no adding, sorting or deleting entries.</param>
+/// <param name="ChildrenAsTiles">In the menu the page is one link; its sub-pages are tiles on the page (Shop: Music and Merch).</param>
 public sealed record PageDefinition(
     string Key,
     string? ParentKey,
@@ -46,10 +48,18 @@ public sealed record PageDefinition(
     bool ShowsExpired = false,
     bool FixedSort = false,
     bool ChildrenAsToggle = false,
-    bool Subscribable = true)
+    bool Subscribable = true,
+    bool SingleEntry = false,
+    bool ChildrenAsTiles = false)
 {
     /// <summary>The page whose entries this page displays, or null if it shows none.</summary>
     public string? EntryListKey => HasEntries ? Key : EntriesFrom;
+
+    /// <summary>
+    /// The sub-pages are shown on this page (a toggle or tiles) rather than as pages of their own: one menu link,
+    /// no row or edit page for the sub-pages in the admin, and their titles edited here as labels.
+    /// </summary>
+    public bool ChildrenOnPage => ChildrenAsToggle || ChildrenAsTiles;
 }
 
 /// <summary>
@@ -68,12 +78,14 @@ public static class SiteMap
         new(PageKeys.Live,         null,          "/Live/Index",    "Live Shows",   10, IsGroup: true, HasEntries: true, DefaultSort: EntrySortMode.ExpiryEarliestFirst, FixedSort: true, ChildrenAsToggle: true),
         new(PageKeys.LiveUpcoming, PageKeys.Live, "/Live/Upcoming", "Upcoming",     11, EntriesFrom: PageKeys.Live, CanDisable: false, DefaultSort: EntrySortMode.ExpiryEarliestFirst),
         new(PageKeys.LivePast,     PageKeys.Live, "/Live/Past",     "Past",         12, EntriesFrom: PageKeys.Live, CanDisable: false, DefaultSort: EntrySortMode.ExpiryLatestFirst, ShowsExpired: true),
-        new(PageKeys.Music,        null,          "/Music",         "Music",        20, HasEntries: true),
+        new(PageKeys.Music,        null,          "/Music",         "Music",        20, HasEntries: true, SingleEntry: true),
         new(PageKeys.History,      null,          "/History",       "History",      30, HasEntries: true),
         new(PageKeys.Gallery,      null,          "/Gallery",       "Gallery",      40, HasEntries: true),
-        new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, IsGroup: true),
-        new(PageKeys.ShopMusic,    PageKeys.Shop, "/Shop/Music",    "Music",        51, HasEntries: true),
-        new(PageKeys.ShopMerch,    PageKeys.Shop, "/Shop/Merch",    "Merch",        52, HasEntries: true),
+        // One Shop page: optional intro entries, then a tile per shop category (Music, Merch) holding its links
+        // (Admin → Shop links). The sub-pages exist only for their titles, which are the tiles' headings.
+        new(PageKeys.Shop,         null,          "/Shop/Index",    "Shop",         50, HasEntries: true, ChildrenAsTiles: true),
+        new(PageKeys.ShopMusic,    PageKeys.Shop, "/Shop/Index",    "Music",        51, CanDisable: false, Subscribable: false),
+        new(PageKeys.ShopMerch,    PageKeys.Shop, "/Shop/Index",    "Merch",        52, CanDisable: false, Subscribable: false),
         new(PageKeys.Contact,      null,          "/Contact",       "Contact",      70, HasEntries: true, Subscribable: false),
         // The mailing list sign-up. Its entries are an introduction above the form.
         new(PageKeys.Subscribe,    null,          "/Subscribe",     "Subscribe",    80, HasEntries: true, Subscribable: false),

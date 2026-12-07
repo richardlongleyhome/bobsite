@@ -40,7 +40,7 @@ The site has several pages, selected from a menu:
 | Music | | Page editor done |
 | History | | Page editor done |
 | Gallery | | Page editor done, with galleries *(requested 6 Dec 2026)*: a grid of thumbnails opening full photos with previous/next arrows. Any page can use them, in a one-item row (with an optional left/centre/right heading) or the 2/3 part of a two-item row. |
-| Shop | Music, Merch | Done (see 3.2); intro text uses the page editor |
+| Shop | (Music and Merch tiles) | Done (see 3.2); intro text uses the page editor. *7 Dec 2026:* one page with a tile per category, no longer two sub-pages |
 | Contact | | Page editor done |
 
 "Page editor done" means: the page exists, appears in the menu, can be switched on or off, has a translatable
@@ -100,7 +100,7 @@ Added to the outline in December 2026 under the heading "Page Editor".
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 8.1 | All pages are built with the same editor | Done | Every page except menu groups (Shop) and the Upcoming/Past views. Gigs are edited once, under Live Shows. *7 Dec 2026:* Live Shows is one admin page: Upcoming and Past have no page or row of their own, and their titles (the toggle's button labels) are edited there under "Toggle labels". |
+| 8.1 | All pages are built with the same editor | Done | Every page except the Upcoming/Past views (and, until 7 Dec 2026, the Shop menu group: now one page, 8.21). Gigs are edited once, under Live Shows. *7 Dec 2026:* Live Shows is one admin page: Upcoming and Past have no page or row of their own, and their titles (the toggle's button labels) are edited there under "Toggle labels". |
 | 8.2 | A page is a series of entries; an entry is a table of information (text, pictures, links...) | Done | Stored as `PageEntries` (layout as JSON) and `PageEntryTexts` (text per language). |
 | 8.3 | An entry has one or more rows | Done | Up to 50 rows. |
 | 8.4 | A row has 1, 2 or 3 items | Done | Items are text, a picture or a gallery (8.18); an item can also be left empty. |
@@ -119,6 +119,8 @@ Added to the outline in December 2026 under the heading "Page Editor".
 | 8.17 | Manual order: new entries go at the end; a grid of minimised entries allows moving and deleting | Done | The grid shows a thumbnail, the start of the text, dates and translation status. Move arrows appear in manual order; delete asks for confirmation. |
 | 8.18 | Galleries: a set of photos in one item, shown as a grid of thumbnails; clicking one shows the full photo with previous/next arrow buttons *(requested 6 Dec 2026)* | Done | Any page can use them (the Gallery page works this way). Only in a one-item row, or the 2/3 part of a two-item row; the layout menu blocks layouts with no room. In a one-item row an optional heading, aligned left, centre or right and translated like text; with the cursor in it, the toolbar's font, size and colour apply to the whole heading. Photos are resized in the browser (at most 1600 px, plus a 400 px thumbnail), with descriptions and reordering; up to 200 per gallery. The viewer also works with the keyboard arrows and by swiping. |
 | 8.19 | A default font, set in Settings and optionally per page, which the font lists start on *(requested 6 Dec 2026)* | Done | Admin → Settings → Default font for the band; each page with entries can override it. Applies to entry text with no font of its own (not titles or the menu). "Standard" means the site's own font. |
+| 8.20 | Music: a grid of YouTube video thumbnails in one permanent entry, three across on a computer, with an optional heading; videos can be added, removed and reordered at any time, and play on the page *(requested 7 Dec 2026)* | Done | Built as a "Videos" item that any page can use (same room rules and heading as galleries, 8.18). The Music page has exactly one entry: its admin screen has an "Edit videos" button and no adding, sorting or deleting entries. A video is added by pasting its YouTube link; its title is filled in from YouTube (editable, the same in every language), and videos that are private, deleted or not allowed on other sites are refused with a reason. Two across on tablets, one on phones. Clicking a thumbnail swaps in YouTube's privacy-enhanced player (youtube-nocookie.com, loaded only when clicked); starting another video stops the first. Without JavaScript the thumbnail opens the video on YouTube. |
+| 8.21 | Shop: Music and Merch combined into one Shop page, as two tiles *(requested 7 Dec 2026)* | Done | One menu link (no dropdown). The page shows its optional intro entries, then a Music tile and a Merch tile side by side (stacked on phones), each listing its links from Admin → Shop links; a tile with no links is left out. The tiles' headings are the old sub-pages' titles, edited (and translated) on the Shop page under "Tile headings"; the sub-pages have no page or row of their own any more, and old admin links to them open Shop. On the Subscribe page Shop is one choice. |
 
 **Translation of entries:** rows and pictures are shared by all languages; only text is translated, item by item.
 Visitors see each text item in their language, falling back to the default language for items not yet translated.
