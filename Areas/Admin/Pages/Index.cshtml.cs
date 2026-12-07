@@ -30,32 +30,48 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
             .Select(c => new { c.PageKey, c.Culture, c.Title, c.IsMachineTranslated, c.UpdatedUtc, HasText = c.Title != "" })
             .ToListAsync();
 
-        // Parents first, each followed by its children.
+        // Parents first, each followed by its children. A toggle group's sub-pages (Live Shows: Upcoming, Past) are edited with the group,
+        // so they get no row of their own; their titles (the toggle's labels) count towards the group's language status.
         var ordered = SiteMap.All.Where(d => d.ParentKey is null)
-            .SelectMany(d => new[] { d }.Concat(SiteMap.ChildrenOf(d.Key)));
+            .SelectMany(d => d.ChildrenAsToggle ? [d] : new[] { d }.Concat(SiteMap.ChildrenOf(d.Key)));
+
+        TranslationState StateOf(string pageKey, string culture)
+        {
+            var forPage = contents.Where(c => c.PageKey == pageKey).ToDictionary(c => c.Culture);
+            forPage.TryGetValue(source, out var src);
+            return culture == source ? TranslationState.Source
+                : !forPage.TryGetValue(culture, out var c) || !c.HasText ? TranslationState.Missing
+                : src is not null && c.UpdatedUtc < src.UpdatedUtc ? TranslationState.Outdated
+                : c.IsMachineTranslated ? TranslationState.Machine
+                : TranslationState.Manual;
+        }
 
         foreach (var def in ordered)
         {
-            var forPage = contents.Where(c => c.PageKey == def.Key).ToDictionary(c => c.Culture);
-            forPage.TryGetValue(source, out var src);
-
+            var keys = def.ChildrenAsToggle ? [def.Key, .. SiteMap.ChildrenOf(def.Key).Select(c => c.Key)] : new List<string> { def.Key };
             var states = new Dictionary<string, TranslationState>();
             foreach (var culture in Cultures)
-            {
-                states[culture] = culture == source ? TranslationState.Source
-                    : !forPage.TryGetValue(culture, out var c) || !c.HasText ? TranslationState.Missing
-                    : src is not null && c.UpdatedUtc < src.UpdatedUtc ? TranslationState.Outdated
-                    : c.IsMachineTranslated ? TranslationState.Machine
-                    : TranslationState.Manual;
-            }
+                states[culture] = keys.Select(k => StateOf(k, culture)).MinBy(Severity);
+
+            var main = contents.FirstOrDefault(c => c.PageKey == def.Key && c.Culture == source);
 
             Rows.Add(new PageRow(
                 def,
                 pages.TryGetValue(def.Key, out var p) && p.IsEnabled,
-                src?.Title is { Length: > 0 } t ? t : def.DefaultTitle,
+                main?.Title is { Length: > 0 } t ? t : def.DefaultTitle,
                 states));
         }
     }
+
+    /// <summary>Lower is worse: when one row covers several titles, it shows the one most in need of attention.</summary>
+    private static int Severity(TranslationState s) => s switch
+    {
+        TranslationState.Missing => 0,
+        TranslationState.Outdated => 1,
+        TranslationState.Machine => 2,
+        TranslationState.Manual => 3,
+        _ => 4,
+    };
 
     public async Task<IActionResult> OnPostToggleAsync(string key)
     {

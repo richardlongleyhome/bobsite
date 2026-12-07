@@ -203,6 +203,18 @@ body {
     text-shadow: 0 4px 24px rgba(0, 0, 0, .6);
 }
 
+/* A logo in place of the title: as wide as fits, never taller than about half the screen. */
+.home-hero.has-logo { padding-top: 0; }
+.home-logo { text-shadow: none; line-height: 0; margin-bottom: 1.25rem; }
+.home-logo img {
+    display: inline-block;
+    max-width: min(100%, 36rem);
+    max-height: 45vh;
+    width: auto;
+    height: auto;
+    filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .6));
+}
+
 .home-hero .page-body,
 .home-entries { text-align: left; }
 

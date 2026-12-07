@@ -4,7 +4,16 @@
     ViewData["Title"] = (Model.IsNew ? "New entry" : "Edit entry") + " | " + Model.Definition.DefaultTitle;
 }
 
-<partial name="_StatusMessage" model="Model.StatusMessage" />
+@if (Model.Done && Model.StatusMessage is { Length: > 0 } done && !done.StartsWith("Error", StringComparison.OrdinalIgnoreCase))
+{
+    @* Saved: admin.js shows the message, then returns to the list of entries, with this entry highlighted. *@
+    <div class="alert alert-success" role="status" data-auto-notice="@done"
+         data-then-go="@Url.Page("/Content/Edit", new { key = Model.Key, saved = Model.Id })">@done</div>
+}
+else
+{
+    <partial name="_StatusMessage" model="Model.StatusMessage" />
+}
 @if (Model.ErrorMessage is not null)
 {
     <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>

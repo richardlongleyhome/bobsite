@@ -1,5 +1,5 @@
 // Admin dialogs in the admin's own style, instead of the browser's plain alert/confirm/prompt boxes.
-//   AdminUi.notice(text)                 a short message that fades away (top of the screen)
+//   AdminUi.notice(text, kind, opts)     a short message that fades away (top of the screen); opts: { delay, onHidden }
 //   AdminUi.ask(text, { ok, danger })    a confirmation; resolves true (OK) or false
 //   AdminUi.askText(text, value)         asks for one line of text; resolves the text, or null if cancelled
 window.AdminUi = (function () {
@@ -14,7 +14,8 @@ window.AdminUi = (function () {
 
     // ---- notices ----
     let tray = null;
-    function notice(text, kind) {
+    function notice(text, kind, opts) {
+        opts = opts || {};
         if (!tray) {
             tray = el('div', 'admin-notices');
             tray.setAttribute('aria-live', 'polite');
@@ -32,8 +33,8 @@ window.AdminUi = (function () {
         toast.append(body);
         tray.append(toast);
         // Longer messages stay up longer.
-        const t = new bootstrap.Toast(toast, { delay: Math.min(4000 + text.length * 40, 12000) });
-        toast.addEventListener('hidden.bs.toast', () => toast.remove());
+        const t = new bootstrap.Toast(toast, { delay: opts.delay || Math.min(4000 + text.length * 40, 12000) });
+        toast.addEventListener('hidden.bs.toast', () => { toast.remove(); if (opts.onHidden) opts.onHidden(); });
         t.show();
     }
 
@@ -108,3 +109,25 @@ document.addEventListener('click', function (e) {
         el.click();
     });
 }, true);
+
+// "Saved" messages from the server: shown as a pop-up that fades by itself, in place of a banner that stays (_StatusMessage.cshtml).
+// With data-then-go (the entry editor after Save) the page is frozen while the message shows, then goes to that address
+// when it fades or is closed. The address replaces this page in the history, so Back doesn't return to the editor.
+document.querySelectorAll('[data-auto-notice]').forEach(function (el) {
+    const next = el.getAttribute('data-then-go');
+    if (next) {
+        const main = document.querySelector('main');
+        if (main) { main.inert = true; main.classList.add('is-leaving'); }
+        AdminUi.notice(el.getAttribute('data-auto-notice'), null, { delay: 1800, onHidden: () => location.replace(next) });
+    } else {
+        AdminUi.notice(el.getAttribute('data-auto-notice'));
+    }
+    el.remove();
+});
+
+// Arriving from the editor (?saved=id): drop the marker from the address, so reloading doesn't highlight the entry again.
+if (new URLSearchParams(location.search).has('saved')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('saved');
+    history.replaceState(null, '', url);
+}

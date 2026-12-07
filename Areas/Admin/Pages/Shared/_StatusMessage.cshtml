@@ -2,7 +2,10 @@
 @if (!string.IsNullOrEmpty(Model))
 {
     var isError = Model.StartsWith("Error", StringComparison.OrdinalIgnoreCase);
-    <div class="alert alert-@(isError ? "danger" : "success") alert-dismissible fade show" role="alert">
+    @* Success messages become a pop-up that fades by itself (admin.js); errors stay on the page until closed.
+       Without the script, both show as a banner. *@
+    <div class="alert alert-@(isError ? "danger" : "success") alert-dismissible fade show" role="alert"
+         data-auto-notice="@(isError ? null : Model)">
         @Model
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>

@@ -1,15 +1,3 @@
-
-## 9. Admin access and mailing list
-
-Added 5 December 2026, replacing the earlier idea of how the admin is reached.
-
-| # | Requirement | Status | Notes |
-|---|---|---|---|
-| 9.1 | A signed-in admin sees an Admin link in the site menu, to move easily between the site and the admin | Done | Admin's "View site" now opens in the same tab. |
-| 9.2 | Otherwise the admin page is reached only by a link the owner supplies; opening it signed out asks the person to sign in | Done | Returns them to the page they asked for after signing in. |
-| 9.3 | Only admins sign in; nobody else needs an account | Done | |
-| 9.4 | A Subscribe page where visitors choose which pages' additions they want to hear about and give their email address | Done | Choices: every switched-on page with entries except Home and Contact (Live Shows once). Listed in Admin → Mailing list, with removal. |
-| 9.5 | How the mailing list sends emails | Planned | Must include confirming the address first and an unsubscribe link in every email. |
 # BobSite – Requirements
 
 Source: original project outline (`bobsite.txt`, December 2026). This document restates those requirements
@@ -83,7 +71,10 @@ that (e.g. a contact form) is added in later phases.
 | 5.1 | Hidden admin page, reached via a direct URL | Done | Hidden from visitors: only this band's signed-in admins see an "Admin" link in the site menu (changed 4 Dec 2026); pages showing it are never cached. Anyone else who types the address is sent to sign in. Path is configurable (`Admin:Path`, default `/admin`; change it before going live). Sends `noindex`. |
 | 5.2 | Admin requires login | Done | |
 | 5.3 | Admin has pages for editing each of the public pages | Done (framework) | One editor covers every page's title and body. Page-specific editors are added alongside each page's functionality. |
-| 5.4 | Admin can turn each page on or off | Done | Home is always on. Turning a menu group off hides its sub-pages; a group with no visible sub-pages is hidden. |
+| 5.4 | Admin can turn each page on or off | Done | Home is always on. *7 Dec 2026:* so are Live Shows' Upcoming and Past halves; Live Shows as a whole can still be switched off. Turning a menu group off hides its sub-pages; a group with no visible sub-pages is hidden. |
+| 5.5 | The admin looks tidier, without the full site styling *(requested 6 Dec 2026)* | Done | The band's background picture shows faintly behind a mostly white layer. Messages, "are you sure?" questions and the link box are the admin's own styled boxes instead of the browser's plain pop-ups (only the browser's "leave site?" warning can't be styled). |
+| 5.6 | A logo on the home page in place of the title, uploaded on the Home page's edit screen *(requested 7 Dec 2026)* | Done | Stored exactly as uploaded (not resized in the browser), so a PNG keeps its transparent background. The title stays as the picture's text for screen readers and search engines, and is still the menu label. Replace or remove from the same screen. |
+| 5.7 | After saving an entry, a brief message that clears itself, then back to the page's list of entries *(requested 7 Dec 2026)* | Done | The editor dims while "Entry added/saved" shows (about 2 s, or until closed), then opens the list at the top with the entry briefly highlighted where it is (no scrolling). "Save and translate" stays in the editor to review the translation; errors stay as banners. All other "saved" messages in the admin are also pop-ups that fade. |
 
 ## 6. Security
 
@@ -109,15 +100,15 @@ Added to the outline in December 2026 under the heading "Page Editor".
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 8.1 | All pages are built with the same editor | Done | Every page except menu groups (Shop) and the Upcoming/Past views. Gigs are edited once, under Live Shows. |
+| 8.1 | All pages are built with the same editor | Done | Every page except menu groups (Shop) and the Upcoming/Past views. Gigs are edited once, under Live Shows. *7 Dec 2026:* Live Shows is one admin page: Upcoming and Past have no page or row of their own, and their titles (the toggle's button labels) are edited there under "Toggle labels". |
 | 8.2 | A page is a series of entries; an entry is a table of information (text, pictures, links...) | Done | Stored as `PageEntries` (layout as JSON) and `PageEntryTexts` (text per language). |
 | 8.3 | An entry has one or more rows | Done | Up to 50 rows. |
-| 8.4 | A row has 1, 2 or 3 items | Done | Items are text or a picture; an item can also be left empty. |
+| 8.4 | A row has 1, 2 or 3 items | Done | Items are text, a picture or a gallery (8.18); an item can also be left empty. |
 | 8.5 | Two-item rows: equal halves, 1/3 + 2/3, or 2/3 + 1/3 | Done | Five row formats in all. On phones a row's items stack. |
-| 8.6 | A new entry starts as one row with a single item | Done | The item offers "Text" or "Picture". |
-| 8.7 | A selected row has a (preferably graphical) choice of the five formats | Done | Click a row to select it; the format menu shows a diagram of each layout. Shrinking a row asks before removing items that have content. |
+| 8.6 | A new entry starts as one row with a single item | Done | The item offers "Text", "Picture" or (where allowed, 8.18) "Gallery". |
+| 8.7 | A selected row has a (preferably graphical) choice of the five formats | Done | Click a row to select it; the format menu shows a diagram of each layout. Shrinking a row asks before removing items that have content. *6 Dec 2026:* one row is edited at a time; the others are dimmed and slightly smaller, and the formatting toolbar sits inside the selected row and stays in view while scrolling. |
 | 8.8 | Add, remove (with confirmation), move up and move down a row | Done | |
-| 8.9 | Text: choose the font, size and colour | Done | Applied to selected text, along with bold/italic/underline, alignment, lists and links. **Interpretation:** fonts are a fixed list of common system fonts (8) and sizes a fixed list (6, relative so they scale on phones); this list is also the security allow-list. |
+| 8.9 | Text: choose the font, size and colour | Done | Applied to selected text, along with bold/italic/underline, alignment, lists and links. **Interpretation:** fonts are a fixed list of common system fonts (8) and sizes a fixed list (6, relative so they scale on phones); this list is also the security allow-list. *6 Dec 2026:* colour is 18 preset colours, "Default colour", or any colour from the browser's picker. The font list starts on the default font (8.19) and shows the font where the cursor is. |
 | 8.10 | Pictures can be resized if too large; the resized copy is stored on the site without changing the user's original | Done | Resizing happens in the browser before upload (default max 1600 px wide, presets and a slider). Pictures already in an entry can be resized again. Redrawing strips camera data such as GPS location. Animated GIFs kept at full size are uploaded unchanged. Optional description (alt text) and link per picture. |
 | 8.11 | The editor works on phones | Done | Stacked items, wrapping toolbar, full-screen resize dialog. |
 | 8.12 | Pages can sort entries by date (posted or expiry, ascending or descending), or manually | Done | Chosen per page (Admin → page → "Order entries by"). Defaults: News, posted date newest first; others manual. Live Shows has fixed orders (8.15). |
@@ -126,6 +117,8 @@ Added to the outline in December 2026 under the heading "Page Editor".
 | 8.15 | Live Shows: gigs appear under Upcoming or Past depending on whether they have expired | Done | *Revised 4 Dec 2026:* one list of gigs, shown on one Live Shows page with an Upcoming / Past toggle (a single menu link). Upcoming: soonest first. Past: most recent first. A gig moves to Past automatically once its date has gone (a gig today is still upcoming). The gig date is required. The admin grid lists gigs the same way, in Upcoming and Past groups. |
 | 8.16 | History: ascending dates, or no dates and manual order | Done | Via the sort setting. |
 | 8.17 | Manual order: new entries go at the end; a grid of minimised entries allows moving and deleting | Done | The grid shows a thumbnail, the start of the text, dates and translation status. Move arrows appear in manual order; delete asks for confirmation. |
+| 8.18 | Galleries: a set of photos in one item, shown as a grid of thumbnails; clicking one shows the full photo with previous/next arrow buttons *(requested 6 Dec 2026)* | Done | Any page can use them (the Gallery page works this way). Only in a one-item row, or the 2/3 part of a two-item row; the layout menu blocks layouts with no room. In a one-item row an optional heading, aligned left, centre or right and translated like text; with the cursor in it, the toolbar's font, size and colour apply to the whole heading. Photos are resized in the browser (at most 1600 px, plus a 400 px thumbnail), with descriptions and reordering; up to 200 per gallery. The viewer also works with the keyboard arrows and by swiping. |
+| 8.19 | A default font, set in Settings and optionally per page, which the font lists start on *(requested 6 Dec 2026)* | Done | Admin → Settings → Default font for the band; each page with entries can override it. Applies to entry text with no font of its own (not titles or the menu). "Standard" means the site's own font. |
 
 **Translation of entries:** rows and pictures are shared by all languages; only text is translated, item by item.
 Visitors see each text item in their language, falling back to the default language for items not yet translated.
@@ -138,6 +131,18 @@ given random names, stored outside the web root, and only served on the owning b
 
 **Existing content:** the Phase 1 body text of each page was moved into a first entry by the database migration
 (the "Content coming soon." placeholder was dropped).
+
+## 9. Admin access and mailing list
+
+Added 5 December 2026, replacing the earlier idea of how the admin is reached.
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 9.1 | A signed-in admin sees an Admin link in the site menu, to move easily between the site and the admin | Done | Admin's "View site" now opens in the same tab. |
+| 9.2 | Otherwise the admin page is reached only by a link the owner supplies; opening it signed out asks the person to sign in | Done | Returns them to the page they asked for after signing in. |
+| 9.3 | Only admins sign in; nobody else needs an account | Done | |
+| 9.4 | A Subscribe page where visitors choose which pages' additions they want to hear about and give their email address | Done | Choices: every switched-on page with entries except Home and Contact (Live Shows once). Listed in Admin → Mailing list, with removal. |
+| 9.5 | How the mailing list sends emails | Planned | Must include confirming the address first and an unsubscribe link in every email. |
 
 ---
 
@@ -154,7 +159,7 @@ These weren't specified in the outline. Each can be revisited.
 
 ## Candidate items for later phases
 
-- Page functionality: gigs (upcoming/past), music (players/embeds), history, gallery (uploads), contact form
+- Page functionality: music (players/embeds), contact form
 - Embeds in entries (YouTube, Spotify, Bandcamp players)
 - Clean-up of pictures no longer used by any entry; a picture library to reuse uploads
 - Web fonts (would need adding to the site, as the security policy only allows local fonts)

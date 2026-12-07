@@ -36,6 +36,10 @@ public class Band
     [MaxLength(200)]
     public string? DefaultFont { get; set; }
 
+    /// <summary>Logo shown on the home page in place of the title (a PNG keeps its transparent background). Site-relative path or https URL; null = show the title.</summary>
+    [MaxLength(500)]
+    public string? Logo { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

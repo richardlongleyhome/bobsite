@@ -24,7 +24,7 @@ public static class PageKeys
 /// <param name="RazorPage">Razor page path used for link generation.</param>
 /// <param name="DefaultTitle">Initial (English) title for newly provisioned bands.</param>
 /// <param name="IsGroup">A menu heading whose page just redirects to its first enabled child.</param>
-/// <param name="CanDisable">Whether admins can switch the page off.</param>
+/// <param name="CanDisable">Whether admins can switch the page off. Pages that can't are always treated as on.</param>
 /// <param name="HasEntries">The page owns a list of entries, edited with the page editor.</param>
 /// <param name="DefaultSort">How entries are ordered until the band chooses otherwise.</param>
 /// <param name="EntriesFrom">Shows another page's entries instead of its own (Live › Upcoming/Past).</param>
@@ -66,8 +66,8 @@ public static class SiteMap
         // Gigs are edited once, on the Live Shows group. Each gig's expiry date (the gig date, or the end of a tour)
         // puts it under Upcoming (soonest first) or, once it has passed, under Past (most recent first).
         new(PageKeys.Live,         null,          "/Live/Index",    "Live Shows",   10, IsGroup: true, HasEntries: true, DefaultSort: EntrySortMode.ExpiryEarliestFirst, FixedSort: true, ChildrenAsToggle: true),
-        new(PageKeys.LiveUpcoming, PageKeys.Live, "/Live/Upcoming", "Upcoming",     11, EntriesFrom: PageKeys.Live, DefaultSort: EntrySortMode.ExpiryEarliestFirst),
-        new(PageKeys.LivePast,     PageKeys.Live, "/Live/Past",     "Past",         12, EntriesFrom: PageKeys.Live, DefaultSort: EntrySortMode.ExpiryLatestFirst, ShowsExpired: true),
+        new(PageKeys.LiveUpcoming, PageKeys.Live, "/Live/Upcoming", "Upcoming",     11, EntriesFrom: PageKeys.Live, CanDisable: false, DefaultSort: EntrySortMode.ExpiryEarliestFirst),
+        new(PageKeys.LivePast,     PageKeys.Live, "/Live/Past",     "Past",         12, EntriesFrom: PageKeys.Live, CanDisable: false, DefaultSort: EntrySortMode.ExpiryLatestFirst, ShowsExpired: true),
         new(PageKeys.Music,        null,          "/Music",         "Music",        20, HasEntries: true),
         new(PageKeys.History,      null,          "/History",       "History",      30, HasEntries: true),
         new(PageKeys.Gallery,      null,          "/Gallery",       "Gallery",      40, HasEntries: true),

@@ -1,8 +1,21 @@
 @page
 @model IndexModel
+@inject BobSite.Tenancy.ITenantContext Tenant
+@{
+    var logo = Tenant.Current.Logo;
+    var hasLogo = BobSite.Infrastructure.BackgroundImage.IsValid(logo);
+}
 
-<section class="home-hero">
-    <h1 class="home-title">@Model.PageText.Title</h1>
+<section class="home-hero @(hasLogo ? "has-logo" : "")">
+    @if (hasLogo)
+    {
+        @* The logo stands in for the title; the title stays as its alt text for screen readers and search engines. *@
+        <h1 class="home-title home-logo"><img src="@logo" alt="@Model.PageText.Title" /></h1>
+    }
+    else
+    {
+        <h1 class="home-title">@Model.PageText.Title</h1>
+    }
     <div class="home-entries">
         <partial name="_Entries" model="Model.Entries" />
     </div>

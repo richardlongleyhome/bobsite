@@ -29,6 +29,10 @@ public class EntryModel(
     [BindProperty(SupportsGet = true)]
     public int? Id { get; set; }
 
+    /// <summary>Set after a plain save: the editor shows "saved" briefly, then returns to the page's list of entries.</summary>
+    [BindProperty(SupportsGet = true)]
+    public bool Done { get; set; }
+
     /// <summary>Which language tab to open.</summary>
     [BindProperty(SupportsGet = true)]
     public string? Lang { get; set; }
@@ -133,7 +137,10 @@ public class EntryModel(
             }
         }
 
-        return RedirectToPage(new { Key, Id = saved.Id, Lang });
+        // After a plain save the editor shows "saved" briefly, then goes back to the page's list of entries (Done), to add another
+        // or see where this one sits. After translating, stay in the editor to review the translation.
+        var translated = Command is not null && Command.StartsWith("translate", StringComparison.Ordinal);
+        return RedirectToPage(new { Key, Id = saved.Id, Lang, Done = translated ? (bool?)null : true });
     }
 
     /// <summary>Receives a picture that the browser has already resized. Returns JSON for the editor.</summary>

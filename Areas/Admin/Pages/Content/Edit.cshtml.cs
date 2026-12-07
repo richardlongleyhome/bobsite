@@ -23,10 +23,16 @@ public class EditModel(
     ContentAdminService contentAdmin,
     EntryAdminService entryAdmin,
     ITranslationService translator,
+    MediaService media,
+    TenantStore tenantStore,
     ILogger<EditModel> logger) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public string Key { get; set; } = "";
+
+    /// <summary>The entry just saved in the editor, highlighted in the list (without scrolling to it).</summary>
+    [BindProperty(SupportsGet = true)]
+    public int? Saved { get; set; }
 
     /// <summary>Which language tab of the title to show.</summary>
     [BindProperty(SupportsGet = true)]
@@ -36,7 +42,8 @@ public class EditModel(
     public TitleInput Input { get; set; } = new();
 
     public PageDefinition Definition { get; private set; } = default!;
-    public List<LanguageEditor> Editors { get; } = [];
+    /// <summary>The titles edited here: this page's, then (for a toggle group such as Live Shows) its sub-pages', which are the toggle's labels.</summary>
+    public List<TitleSection> TitleSections { get; } = [];
     public string SourceCulture => tenant.Current.DefaultCulture;
     public IReadOnlyList<string> Cultures => tenant.Current.Cultures;
     public bool CanTranslate => translator.IsConfigured;
@@ -56,6 +63,10 @@ public class EditModel(
     /// <summary>Pages that show this page's entries (Live → Upcoming, Past).</summary>
     public List<PageDefinition> ShownOn { get; } = [];
 
+    /// <summary>Home page only: the band's logo, shown in place of the title.</summary>
+    public bool ShowsLogo => Key == PageKeys.Home;
+    public string? Logo { get; private set; }
+
     [TempData]
     public string? StatusMessage { get; set; }
 
@@ -66,9 +77,26 @@ public class EditModel(
 
         [StringLength(ContentAdminService.TitleMaxLength)]
         public string? Title { get; set; }
+
+        /// <summary>Whose title this is: this page, or one of its toggle sub-pages. Empty means this page.</summary>
+        [StringLength(50)]
+        public string? PageKey { get; set; }
     }
 
     public record LanguageEditor(string Culture, string Title, bool Exists, bool IsMachineTranslated, bool IsOutdated, DateTime? UpdatedUtc);
+
+    public record TitleSection(PageDefinition Page, List<LanguageEditor> Editors);
+
+    /// <summary>
+    /// Pages whose titles are edited on the page for <paramref name="def"/>. The sub-pages of a toggle group (Live Shows: Upcoming, Past)
+    /// have no edit page of their own: their titles are the toggle's labels, edited with the group.
+    /// </summary>
+    private static List<PageDefinition> TitlePages(PageDefinition def) =>
+        def.ChildrenAsToggle ? [def, .. SiteMap.ChildrenOf(def.Key)] : [def];
+
+    /// <summary>The toggle group a sub-page belongs to, if it is edited there.</summary>
+    private static PageDefinition? ToggleGroupOf(PageDefinition def) =>
+        def.ParentKey is not null && SiteMap.Get(def.ParentKey) is { ChildrenAsToggle: true } parent ? parent : null;
 
     /// <param name="Snippet">The start of the entry's text, enough to tell entries apart.</param>
     public record EntrySummary(
@@ -78,13 +106,17 @@ public class EditModel(
 
     public async Task<IActionResult> OnGetAsync()
     {
+        if (SiteMap.TryGet(Key, out var asked) && ToggleGroupOf(asked) is { } group)
+            return RedirectToPage(new { Key = group.Key, Lang });
         if (!await LoadAsync()) return NotFound();
         return Page();
     }
 
     public async Task<IActionResult> OnPostSaveAsync()
     {
-        if (!SiteMap.TryGet(Key, out _) || !Cultures.Contains(Input.Culture)) return NotFound();
+        if (!SiteMap.TryGet(Key, out var def) || !Cultures.Contains(Input.Culture)) return NotFound();
+        var page = TitlePages(def).FirstOrDefault(p => p.Key == (string.IsNullOrEmpty(Input.PageKey) ? Key : Input.PageKey));
+        if (page is null) return NotFound();
 
         if (!ModelState.IsValid)
         {
@@ -93,20 +125,29 @@ public class EditModel(
             return Page();
         }
 
-        await contentAdmin.SavePageTitleAsync(Key, Input.Culture, Input.Title);
-        StatusMessage = $"Saved {Input.Culture.ToUpperInvariant()} title.";
+        await contentAdmin.SavePageTitleAsync(page.Key, Input.Culture, Input.Title);
+        StatusMessage = page == def
+            ? $"Saved {Input.Culture.ToUpperInvariant()} title."
+            : $"Saved {Input.Culture.ToUpperInvariant()} label for {page.DefaultTitle}.";
         return RedirectToPage(new { Key, Lang = Input.Culture });
     }
 
     /// <param name="target">A single language to translate, or empty for all.</param>
-    public async Task<IActionResult> OnPostTranslateAsync(string? target)
+    /// <param name="page">Whose title to translate (this page or one of its toggle sub-pages), or empty for all of them.</param>
+    public async Task<IActionResult> OnPostTranslateAsync(string? target, string? page)
     {
-        if (!SiteMap.TryGet(Key, out _)) return NotFound();
+        if (!SiteMap.TryGet(Key, out var def)) return NotFound();
+        var pages = TitlePages(def).Where(p => string.IsNullOrEmpty(page) || p.Key == page).ToList();
+        if (pages.Count == 0) return NotFound();
 
         try
         {
-            var count = await contentAdmin.TranslatePageTitleAsync(Key, string.IsNullOrEmpty(target) ? null : [target], HttpContext.RequestAborted);
-            StatusMessage = count == 0 ? "Nothing to translate." : $"Title translated into {count} language(s). Review and edit as needed.";
+            var count = 0;
+            foreach (var p in pages)
+                count += await contentAdmin.TranslatePageTitleAsync(p.Key, string.IsNullOrEmpty(target) ? null : [target], HttpContext.RequestAborted);
+            StatusMessage = count == 0 ? "Nothing to translate."
+                : pages.Count == 1 ? $"Title translated into {count} language(s). Review and edit as needed."
+                : $"Titles and labels translated ({count} in all). Review and edit as needed.";
         }
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
         {
@@ -136,6 +177,39 @@ public class EditModel(
         return RedirectToPage(new { Key });
     }
 
+    /// <summary>
+    /// Home page: upload a logo to show in place of the title, or remove it. The file is stored as uploaded (not resized in the browser)
+    /// so a PNG keeps its transparent background.
+    /// </summary>
+    public async Task<IActionResult> OnPostLogoAsync(IFormFile? logoPicture, bool removeLogo)
+    {
+        if (Key != PageKeys.Home) return NotFound();
+        var band = await db.Bands.FirstAsync(b => b.Id == tenant.Current.BandId);
+        try
+        {
+            if (removeLogo)
+                band.Logo = null;
+            else if (logoPicture is { Length: > 0 })
+                band.Logo = MediaService.UrlFor((await media.SaveAsync(logoPicture, 0, 0, HttpContext.RequestAborted)).FileName);
+            else
+            {
+                StatusMessage = "Error: choose a picture to upload.";
+                return RedirectToPage(new { Key });
+            }
+        }
+        catch (InvalidDataException ex)
+        {
+            logger.LogInformation("Logo upload refused: {Reason}", ex.Message);
+            StatusMessage = "Error: " + ex.Message;
+            return RedirectToPage(new { Key });
+        }
+
+        await db.SaveChangesAsync();
+        tenantStore.Invalidate();
+        StatusMessage = band.Logo is null ? "Logo removed: the home page shows its title again." : "Logo saved: it now shows on the home page in place of the title.";
+        return RedirectToPage(new { Key });
+    }
+
     public async Task<IActionResult> OnPostMoveAsync(int id, int direction)
     {
         if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries) return NotFound();
@@ -155,20 +229,28 @@ public class EditModel(
         if (!SiteMap.TryGet(Key, out var def)) return false;
         Definition = def;
         ViewData["AdminSection"] = "pages";
+        if (ShowsLogo) Logo = tenant.Current.Logo;
 
-        var rows = await db.PageContents.AsNoTracking().Where(c => c.PageKey == Key).ToDictionaryAsync(c => c.Culture);
-        rows.TryGetValue(SourceCulture, out var source);
-
-        foreach (var culture in Cultures)
+        var titlePages = TitlePages(def);
+        var titleKeys = titlePages.Select(p => p.Key).ToList();
+        var allRows = await db.PageContents.AsNoTracking().Where(c => titleKeys.Contains(c.PageKey)).ToListAsync();
+        foreach (var page in titlePages)
         {
-            rows.TryGetValue(culture, out var row);
-            Editors.Add(new LanguageEditor(
-                culture,
-                row?.Title ?? "",
-                row is not null,
-                row?.IsMachineTranslated ?? false,
-                culture != SourceCulture && row is not null && source is not null && row.UpdatedUtc < source.UpdatedUtc,
-                row?.UpdatedUtc));
+            var rows = allRows.Where(c => c.PageKey == page.Key).ToDictionary(c => c.Culture);
+            rows.TryGetValue(SourceCulture, out var source);
+            var editors = new List<LanguageEditor>();
+            foreach (var culture in Cultures)
+            {
+                rows.TryGetValue(culture, out var row);
+                editors.Add(new LanguageEditor(
+                    culture,
+                    row?.Title ?? "",
+                    row is not null,
+                    row?.IsMachineTranslated ?? false,
+                    culture != SourceCulture && row is not null && source is not null && row.UpdatedUtc < source.UpdatedUtc,
+                    row?.UpdatedUtc));
+            }
+            TitleSections.Add(new TitleSection(page, editors));
         }
 
         if (Lang is null || !Cultures.Contains(Lang)) Lang = SourceCulture;

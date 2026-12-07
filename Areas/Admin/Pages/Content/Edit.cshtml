@@ -5,7 +5,7 @@
 @using BobSite.Services.Entries
 @{
     ViewData["Title"] = $"Edit {Model.Definition.DefaultTitle}";
-    var otherLanguages = Model.Editors.Count - 1;
+    var otherLanguages = Model.Cultures.Count - 1;
     var manual = Model.SortMode == EntrySortMode.Manual;
     var usesDates = Model.SortMode.UsesDates() || Model.ShownOn.Count > 0;
 }
@@ -20,6 +20,37 @@
 </nav>
 
 <h1 class="h3 mb-3">@Model.Definition.DefaultTitle</h1>
+
+@* ---- Logo (Home only) ---- *@
+@if (Model.ShowsLogo)
+{
+    var hasLogo = BobSite.Infrastructure.BackgroundImage.IsValid(Model.Logo);
+    <div class="admin-card">
+        <h2 class="h5">Logo</h2>
+        <p class="text-secondary small">
+            Shown at the top of the home page in place of the title. Use a PNG with a transparent background so the site's background shows around it.
+            The title below is still used for the menu, and is read out by screen readers in place of the logo.
+        </p>
+        <div class="logo-preview mb-2">
+            @if (hasLogo)
+            {
+                <img src="@Model.Logo" alt="Current logo" />
+            }
+            else
+            {
+                <span class="text-secondary small">No logo: the home page shows its title.</span>
+            }
+        </div>
+        <form method="post" asp-page-handler="Logo" asp-route-key="@Model.Key" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="file" class="form-control w-auto" name="logoPicture" accept="image/png,image/webp,image/gif,image/jpeg" aria-label="Logo picture" />
+            <button type="submit" class="btn btn-primary">@(hasLogo ? "Replace logo" : "Upload logo")</button>
+            @if (hasLogo)
+            {
+                <button type="submit" name="removeLogo" value="true" class="btn btn-outline-danger" data-confirm="Remove the logo? The home page will show its title instead.">Remove logo</button>
+            }
+        </form>
+    </div>
+}
 
 @if (Model.EntriesFrom is { } from)
 {
@@ -99,7 +130,7 @@
                     {
                         <li class="entry-grid-heading">@entry.Group</li>
                     }
-                    <li class="entry-card @(entry.IsExpired ? "is-expired" : "")">
+                    <li class="entry-card @(entry.IsExpired ? "is-expired" : "") @(entry.Id == Model.Saved ? "just-saved" : "")" id="entry-@entry.Id">
                         <a class="entry-card-thumb" asp-page="/Content/Entry" asp-route-key="@Model.Key" asp-route-id="@entry.Id" aria-label="Edit entry">
                             @if (entry.ThumbnailUrl is not null)
                             {
@@ -166,7 +197,11 @@
     </div>
 }
 
-@* ---- Title ---- *@
+@* ---- Title (and, for Live Shows, the Upcoming / Past toggle labels) ---- *@
+@{
+    var hasLabels = Model.TitleSections.Count > 1;
+    var postedPage = string.IsNullOrEmpty(Model.Input.PageKey) ? Model.Key : Model.Input.PageKey;
+}
 <h2 class="h5 mt-4">Title @(Model.Definition.IsGroup ? "(menu label)" : "(heading and menu label)")</h2>
 
 <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
@@ -182,75 +217,97 @@
     {
         <form method="post" asp-page-handler="Translate" asp-route-key="@Model.Key">
             <button type="submit" class="btn btn-sm btn-outline-primary" disabled="@(!Model.CanTranslate)"
-                    title="Replaces the title in all other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() title">
-                Auto-translate title to all languages
+                    title="Replaces @(hasLabels ? "the title and labels" : "the title") in all other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() text">
+                Auto-translate @(hasLabels ? "title and labels" : "title") to all languages
             </button>
         </form>
     }
 </div>
 
-<ul class="nav nav-tabs" role="tablist">
-    @foreach (var editor in Model.Editors)
+@for (var s = 0; s < Model.TitleSections.Count; s++)
+{
+    var titleSection = Model.TitleSections[s];
+    var pageKey = titleSection.Page.Key;
+    var isLabel = s > 0;
+    if (s == 1)
     {
-        var active = editor.Culture == Model.Lang;
-        <li class="nav-item" role="presentation">
-            <button class="nav-link @(active ? "active" : "")" id="tab-@editor.Culture" data-bs-toggle="tab" data-bs-target="#pane-@editor.Culture"
-                    type="button" role="tab" aria-controls="pane-@editor.Culture" aria-selected="@(active ? "true" : "false")">
-                @BandCultureMiddleware.DisplayName(editor.Culture)
-                @if (editor.Culture == Model.SourceCulture)
-                {
-                    <span class="badge text-bg-primary">source</span>
-                }
-                else if (!editor.Exists)
-                {
-                    <span class="badge text-bg-light border">missing</span>
-                }
-                else if (editor.IsOutdated)
-                {
-                    <span class="badge text-bg-warning">outdated</span>
-                }
-                else if (editor.IsMachineTranslated)
-                {
-                    <span class="badge text-bg-info">auto</span>
-                }
-            </button>
-        </li>
+        <h2 class="h5 mt-4">Toggle labels</h2>
+        <p class="text-secondary small mb-2">
+            Visitors switch between upcoming and past shows with a toggle at the top of the page. These are the words on its two buttons.
+        </p>
     }
-</ul>
-
-<div class="tab-content admin-card border-top-0 rounded-top-0">
-    @foreach (var editor in Model.Editors)
+    if (isLabel)
     {
-        var active = editor.Culture == Model.Lang;
-        var isSource = editor.Culture == Model.SourceCulture;
-        <div class="tab-pane fade @(active ? "show active" : "")" id="pane-@editor.Culture" role="tabpanel" aria-labelledby="tab-@editor.Culture" tabindex="0">
-            <form method="post" asp-page-handler="Save" asp-route-key="@Model.Key">
-                @if (active)
-                {
-                    <div asp-validation-summary="All" class="text-danger small"></div>
-                }
-                <input type="hidden" name="Input.Culture" value="@editor.Culture" />
-
-                <div class="mb-3">
-                    <label class="visually-hidden" for="title-@editor.Culture">Title</label>
-                    <input class="form-control" id="title-@editor.Culture" name="Input.Title" value="@editor.Title" maxlength="200" lang="@editor.Culture" />
-                </div>
-
-                <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <button type="submit" class="btn btn-primary">Save @editor.Culture.ToUpperInvariant() title</button>
-                    @if (!isSource)
-                    {
-                        <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
-                                formaction="@Url.Page("/Content/Edit", "Translate", new { key = Model.Key, target = editor.Culture })">
-                            Auto-translate from @Model.SourceCulture.ToUpperInvariant()
-                        </button>
-                    }
-                    @if (editor.UpdatedUtc is { } updated)
-                    {
-                        <span class="text-secondary small ms-auto">Last updated @updated.ToString("d MMM yyyy HH:mm") UTC</span>
-                    }
-                </div>
-            </form>
-        </div>
+        <h3 class="h6 mt-3 mb-2">@titleSection.Page.DefaultTitle button</h3>
     }
-</div>
+
+    <ul class="nav nav-tabs" role="tablist">
+        @foreach (var editor in titleSection.Editors)
+        {
+            var active = editor.Culture == Model.Lang;
+            var id = $"{pageKey}-{editor.Culture}";
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(active ? "active" : "")" id="tab-@id" data-bs-toggle="tab" data-bs-target="#pane-@id"
+                        type="button" role="tab" aria-controls="pane-@id" aria-selected="@(active ? "true" : "false")">
+                    @BandCultureMiddleware.DisplayName(editor.Culture)
+                    @if (editor.Culture == Model.SourceCulture)
+                    {
+                        <span class="badge text-bg-primary">source</span>
+                    }
+                    else if (!editor.Exists)
+                    {
+                        <span class="badge text-bg-light border">missing</span>
+                    }
+                    else if (editor.IsOutdated)
+                    {
+                        <span class="badge text-bg-warning">outdated</span>
+                    }
+                    else if (editor.IsMachineTranslated)
+                    {
+                        <span class="badge text-bg-info">auto</span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content admin-card border-top-0 rounded-top-0">
+        @foreach (var editor in titleSection.Editors)
+        {
+            var active = editor.Culture == Model.Lang;
+            var isSource = editor.Culture == Model.SourceCulture;
+            var id = $"{pageKey}-{editor.Culture}";
+            var what = isLabel ? "label" : "title";
+            <div class="tab-pane fade @(active ? "show active" : "")" id="pane-@id" role="tabpanel" aria-labelledby="tab-@id" tabindex="0">
+                <form method="post" asp-page-handler="Save" asp-route-key="@Model.Key">
+                    @if (active && pageKey == postedPage)
+                    {
+                        <div asp-validation-summary="All" class="text-danger small"></div>
+                    }
+                    <input type="hidden" name="Input.Culture" value="@editor.Culture" />
+                    <input type="hidden" name="Input.PageKey" value="@pageKey" />
+
+                    <div class="mb-3">
+                        <label class="visually-hidden" for="title-@id">@(isLabel ? $"{titleSection.Page.DefaultTitle} label" : "Title")</label>
+                        <input class="form-control" id="title-@id" name="Input.Title" value="@editor.Title" maxlength="200" lang="@editor.Culture" />
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <button type="submit" class="btn btn-primary">Save @editor.Culture.ToUpperInvariant() @what</button>
+                        @if (!isSource)
+                        {
+                            <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                                    formaction="@Url.Page("/Content/Edit", "Translate", new { key = Model.Key, target = editor.Culture, page = pageKey })">
+                                Auto-translate from @Model.SourceCulture.ToUpperInvariant()
+                            </button>
+                        }
+                        @if (editor.UpdatedUtc is { } updated)
+                        {
+                            <span class="text-secondary small ms-auto">Last updated @updated.ToString("d MMM yyyy HH:mm") UTC</span>
+                        }
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+}

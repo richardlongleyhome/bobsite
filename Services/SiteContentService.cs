@@ -49,9 +49,8 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
     public async Task<bool> IsEnabledAsync(string key)
     {
         var pages = await GetPagesAsync();
-        if (!pages.TryGetValue(key, out var page) || !page.IsEnabled) return false;
-
         var def = SiteMap.Get(key);
+        if (!IsOn(def, pages)) return false;
         return def.ParentKey is null || await IsEnabledAsync(def.ParentKey);
     }
 
@@ -150,7 +149,7 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
         var titles = await GetTitlesAsync();
 
         int Order(PageDefinition d) => pages.TryGetValue(d.Key, out var p) ? p.SortOrder : d.DefaultOrder;
-        bool Enabled(PageDefinition d) => pages.TryGetValue(d.Key, out var p) && p.IsEnabled;
+        bool Enabled(PageDefinition d) => IsOn(d, pages);
         string Title(PageDefinition d) => titles.TryGetValue(d.Key, out var t) ? t : d.DefaultTitle;
 
         var menu = new List<MenuItem>();
@@ -175,8 +174,8 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
     {
         var pages = await GetPagesAsync();
         return SiteMap.ChildrenOf(groupKey)
-            .Where(d => pages.TryGetValue(d.Key, out var p) && p.IsEnabled)
-            .OrderBy(d => pages[d.Key].SortOrder)
+            .Where(d => IsOn(d, pages))
+            .OrderBy(d => pages.TryGetValue(d.Key, out var p) ? p.SortOrder : d.DefaultOrder)
             .FirstOrDefault();
     }
 
@@ -213,6 +212,10 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
         if (item.HeadingSize is { } s && TextStyles.MatchSize(s) is { } size) parts.Add("font-size: " + size);
         return parts.Count == 0 ? null : string.Join("; ", parts);
     }
+
+    /// <summary>Whether a page is switched on. Pages that can't be switched off (Home; the Live Shows toggle's Upcoming and Past) always are.</summary>
+    private static bool IsOn(PageDefinition def, Dictionary<string, SitePage> pages) =>
+        !def.CanDisable || (pages.TryGetValue(def.Key, out var p) && p.IsEnabled);
 
     private async Task<Dictionary<string, SitePage>> GetPagesAsync() =>
         _pages ??= await db.SitePages.AsNoTracking().ToDictionaryAsync(p => p.PageKey);

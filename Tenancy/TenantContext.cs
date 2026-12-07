@@ -11,7 +11,8 @@ public sealed record TenantInfo(
     string? BackgroundPortrait,
     int BackgroundDarkness,
     int BackgroundFocus,
-    string? DefaultFont);
+    string? DefaultFont,
+    string? Logo);
 
 /// <summary>The band for the current request. Scoped; set by <see cref="TenantResolutionMiddleware"/>.</summary>
 public interface ITenantContext
