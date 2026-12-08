@@ -16,6 +16,12 @@ public class LoginModel(
     ITenantContext tenant,
     ILogger<LoginModel> logger) : PageModel
 {
+    private static readonly ApplicationUser DummyUser = new();
+
+    /// <summary>A hash of a random password, made once with the same hasher (and so the same cost) as real accounts.</summary>
+    private static readonly Lazy<string> DummyHash = new(() =>
+        new PasswordHasher<ApplicationUser>().HashPassword(DummyUser, Guid.NewGuid().ToString()));
+
     [BindProperty]
     public InputModel Input { get; set; } = new();
 
@@ -46,6 +52,9 @@ public class LoginModel(
         // the form doesn't reveal which emails exist or which band they belong to.
         if (user is null || user.BandId != tenant.Current.BandId)
         {
+            // Check the password against a dummy hash anyway, so this answer takes as long as a real
+            // check and the response time doesn't reveal whether the email has an account.
+            userManager.PasswordHasher.VerifyHashedPassword(DummyUser, DummyHash.Value, Input.Password);
             ModelState.AddModelError(string.Empty, genericError);
             return Page();
         }

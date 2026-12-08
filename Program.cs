@@ -67,6 +67,10 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.AccessDeniedPath = $"/{adminPath}/account/login";
 });
 
+// Re-check signed-in admins against the database every minute (default 30), so a removed admin,
+// or one whose password was changed, is signed out promptly.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
 builder.Services.AddAntiforgery(o =>
 {
     o.Cookie.Name = ".BobSite.Antiforgery";
