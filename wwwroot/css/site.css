@@ -49,9 +49,17 @@ body {
     position: sticky;
     top: 0;
     z-index: 1030;
+    border-bottom: 1px solid var(--panel-border);
+}
+/* The tinted, blurred bar is drawn on a layer behind the header, not on the header itself: a backdrop-filter on the
+   header would make it the frame for the phone menu (position: fixed) inside it, squeezing the menu to the header's height. */
+.site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background: rgba(8, 8, 10, .72);
     backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--panel-border);
 }
 
 .site-header .navbar { padding-block: .6rem; }
