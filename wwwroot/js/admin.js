@@ -1,5 +1,6 @@
 // Admin dialogs in the admin's own style, instead of the browser's plain alert/confirm/prompt boxes.
-//   AdminUi.notice(text, kind, opts)     a short message that fades away (top of the screen); opts: { delay, onHidden }
+//   AdminUi.notice(text, kind, opts)     a short message that fades away (top of the screen); kind: 'success' (green),
+//                                        'error' (red) or none (a plain hint); opts: { delay, onHidden }
 //   AdminUi.ask(text, { ok, danger })    a confirmation; resolves true (OK) or false
 //   AdminUi.askText(text, value)         asks for one line of text; resolves the text, or null if cancelled
 window.AdminUi = (function () {
@@ -21,19 +22,13 @@ window.AdminUi = (function () {
             tray.setAttribute('aria-live', 'polite');
             document.body.append(tray);
         }
-        const toast = el('div', 'toast admin-notice' + (kind === 'error' ? ' is-error' : ''));
+        const toast = el('div', 'toast admin-notice' + (kind === 'error' ? ' is-error' : kind === 'success' ? ' is-success' : ''));
         toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-        const body = el('div', 'd-flex align-items-start');
-        const msg = el('div', 'toast-body', text);
-        const close = el('button', 'btn-close me-2 mt-2');
-        close.type = 'button';
-        close.setAttribute('data-bs-dismiss', 'toast');
-        close.setAttribute('aria-label', 'Close');
-        body.append(msg, close);
-        toast.append(body);
+        toast.append(el('div', 'toast-body', text));
         tray.append(toast);
-        // Longer messages stay up longer.
+        // Longer messages stay up longer. No close button: it fades by itself, or a click dismisses it early.
         const t = new bootstrap.Toast(toast, { delay: opts.delay || Math.min(4000 + text.length * 40, 12000) });
+        toast.addEventListener('click', () => t.hide());
         toast.addEventListener('hidden.bs.toast', () => { toast.remove(); if (opts.onHidden) opts.onHidden(); });
         t.show();
     }
@@ -118,9 +113,9 @@ document.querySelectorAll('[data-auto-notice]').forEach(function (el) {
     if (next) {
         const main = document.querySelector('main');
         if (main) { main.inert = true; main.classList.add('is-leaving'); }
-        AdminUi.notice(el.getAttribute('data-auto-notice'), null, { delay: 1800, onHidden: () => location.replace(next) });
+        AdminUi.notice(el.getAttribute('data-auto-notice'), 'success', { delay: 1800, onHidden: () => location.replace(next) });
     } else {
-        AdminUi.notice(el.getAttribute('data-auto-notice'));
+        AdminUi.notice(el.getAttribute('data-auto-notice'), 'success');
     }
     el.remove();
 });

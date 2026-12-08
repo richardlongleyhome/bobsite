@@ -99,8 +99,9 @@ public sealed class EntryAdminService(
         var now = DateTime.UtcNow;
         if (entry is null)
         {
-            var last = await db.PageEntries.Where(e => e.PageKey == page.Key).MaxAsync(e => (int?)e.SortOrder) ?? -1;
-            entry = new PageEntry { PageKey = page.Key, SortOrder = last + 1, CreatedUtc = now };
+            // New entries go first in the manual order, so they appear at the top of the page.
+            var first = await db.PageEntries.Where(e => e.PageKey == page.Key).MinAsync(e => (int?)e.SortOrder) ?? 1;
+            entry = new PageEntry { PageKey = page.Key, SortOrder = first - 1, CreatedUtc = now };
             db.PageEntries.Add(entry);
         }
 

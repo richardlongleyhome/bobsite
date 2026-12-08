@@ -68,9 +68,17 @@ main h1 { font-weight: 600; }
     border-radius: .5rem;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
 }
-.admin-notice.is-error { border-left-color: #e5534b; }
+.admin-notice { cursor: pointer; }
+/* Success and error notices in solid traffic-light colours; plain hints stay dark. */
+.admin-notice.is-success { background: #16a34a; color: #fff; border-left-color: #0d6b30; }
+.admin-notice.is-error { background: #d93025; color: #fff; border-left-color: #8c1d18; }
 .admin-notice .toast-body { white-space: pre-line; font-size: .95rem; }
-.admin-notice .btn-close { filter: invert(1) grayscale(1) brightness(2); opacity: .7; }
+.admin-notice.is-success .toast-body, .admin-notice.is-error .toast-body { font-weight: 600; }
+
+/* The same colours for status banners: shown when scripts are off, and for errors, which stay on the page. */
+.alert.admin-status-success { background: #16a34a; color: #fff; border-color: #16a34a; }
+.alert.admin-status-error { background: #d93025; color: #fff; border-color: #d93025; }
+.alert.admin-status-error .btn-close { filter: invert(1) grayscale(1) brightness(2); opacity: .8; }
 
 .admin-dialog .modal-content { border: 0; border-radius: .75rem; box-shadow: 0 16px 48px rgba(0, 0, 0, .3); }
 .admin-dialog .modal-body { padding: 1.5rem 1.5rem 1rem; }

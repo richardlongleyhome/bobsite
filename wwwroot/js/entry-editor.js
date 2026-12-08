@@ -410,7 +410,7 @@
         }
         item.videos.push({ youTubeId: id, title });
         markDirty(); render();
-        if (!title) AdminUi.notice('Video added. YouTube didn\'t give its title; use the pencil button to type one if you like.');
+        if (!title) AdminUi.notice('Video added. YouTube didn\'t give its title; use the pencil button to type one if you like.', 'success');
     }
 
     function renderFooter() {
