@@ -160,7 +160,7 @@ public sealed class EntryAdminService(
 
         var ids = layout.TextItemIds.Where(id => srcTexts.GetValueOrDefault(id, "").Length > 0).ToList();
         var headingIds = layout.HeadingItemIds.Where(id => srcTexts.GetValueOrDefault(id, "").Length > 0).ToList();
-        if (ids.Count == 0 && headingIds.Count == 0) throw new InvalidOperationException("Add some text in the default language before translating.");
+        if (ids.Count == 0 && headingIds.Count == 0) throw new TranslationFailedException("Add some text in the default language before translating.");
 
         var others = tenant.Current.Cultures.Where(c => c != source);
         var targets = targetCultures is null ? others.ToList() : others.Intersect(targetCultures).ToList();

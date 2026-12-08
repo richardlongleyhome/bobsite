@@ -7,8 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BobSite.Areas.Admin.Pages;
 
-public enum TranslationState { Missing, Manual, Machine, Outdated, Source }
-
 /// <summary>Dashboard: every page, its on/off switch, and translation status per language.</summary>
 public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
 {
@@ -39,19 +37,35 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
         {
             var forPage = contents.Where(c => c.PageKey == pageKey).ToDictionary(c => c.Culture);
             forPage.TryGetValue(source, out var src);
-            return culture == source ? TranslationState.Source
-                : !forPage.TryGetValue(culture, out var c) || !c.HasText ? TranslationState.Missing
-                : src is not null && c.UpdatedUtc < src.UpdatedUtc ? TranslationState.Outdated
-                : c.IsMachineTranslated ? TranslationState.Machine
-                : TranslationState.Manual;
+            forPage.TryGetValue(culture, out var c);
+            return TranslationStatus.Of(culture == source, c is { HasText: true }, c?.UpdatedUtc ?? default,
+                src?.UpdatedUtc, c?.IsMachineTranslated ?? false);
+        }
+
+        // A page's fixed wording (Subscribe: the form's labels and messages) counts towards its language status too.
+        var wordings = (await db.PageWordings.AsNoTracking().ToListAsync())
+            .Select(w => new { w.PageKey, w.Culture, w.IsMachineTranslated, w.UpdatedUtc, HasText = Wordings.Read(w.TextsJson).Values.Any(v => v.Length > 0) })
+            .ToList();
+
+        TranslationState WordingStateOf(string pageKey, string culture)
+        {
+            var src = wordings.FirstOrDefault(w => w.PageKey == pageKey && w.Culture == source);
+            var w = wordings.FirstOrDefault(w => w.PageKey == pageKey && w.Culture == culture);
+            return TranslationStatus.Of(culture == source, w is { HasText: true }, w?.UpdatedUtc ?? default,
+                src?.UpdatedUtc, w?.IsMachineTranslated ?? false);
         }
 
         foreach (var def in ordered)
         {
             var keys = def.ChildrenOnPage ? [def.Key, .. SiteMap.ChildrenOf(def.Key).Select(c => c.Key)] : new List<string> { def.Key };
+            var hasWording = Wordings.For(def.Key).Count > 0;
             var states = new Dictionary<string, TranslationState>();
             foreach (var culture in Cultures)
-                states[culture] = keys.Select(k => StateOf(k, culture)).MinBy(Severity);
+            {
+                var all = keys.Select(k => StateOf(k, culture));
+                if (hasWording) all = all.Append(WordingStateOf(def.Key, culture));
+                states[culture] = all.MinBy(Severity);
+            }
 
             var main = contents.FirstOrDefault(c => c.PageKey == def.Key && c.Culture == source);
 

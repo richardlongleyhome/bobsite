@@ -1,5 +1,7 @@
 @page
 @model SubscribeModel
+@using BobSite.Site
+@{ var w = Model.Wording; }
 
 <h1 class="page-title">@Model.PageText.Title</h1>
 @* Introduction above the form, written in the admin page editor. *@
@@ -8,17 +10,17 @@
 <section class="content-panel subscribe-panel">
     @if (Model.Subscribed)
     {
-        <p class="subscribe-done" role="status">Thank you. You're on the mailing list.</p>
+        <p class="subscribe-done" role="status">@w[Wordings.Subscribe.ThankYou]</p>
     }
     else if (Model.Topics.Count == 0)
     {
-        <p>There's nothing to subscribe to at the moment.</p>
+        <p>@w[Wordings.Subscribe.NothingToSubscribe]</p>
     }
     else
     {
         <form method="post" novalidate>
             <fieldset class="mb-4">
-                <legend class="h5">Email me when something is added to:</legend>
+                <legend class="h5">@w[Wordings.Subscribe.Intro]</legend>
                 @{ var pagesError = ViewData.ModelState[nameof(Model.Pages)]?.Errors.FirstOrDefault()?.ErrorMessage; }
                 @foreach (var topic in Model.Topics)
                 {
@@ -35,7 +37,7 @@
             </fieldset>
 
             <div class="mb-3 subscribe-email">
-                <label asp-for="Email" class="form-label">Email address</label>
+                <label asp-for="Email" class="form-label">@w[Wordings.Subscribe.EmailLabel]</label>
                 <input asp-for="Email" type="email" class="form-control" autocomplete="email" maxlength="256" />
                 <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
@@ -46,9 +48,9 @@
                 <input type="text" id="Website" name="Website" tabindex="-1" autocomplete="off" />
             </div>
 
-            <button type="submit" class="btn btn-primary">Subscribe</button>
+            <button type="submit" class="btn btn-primary">@w[Wordings.Subscribe.Button]</button>
             <p class="small text-body-secondary mt-3 mb-0">
-                We'll only use your email address to tell you about the pages you've ticked.
+                @w[Wordings.Subscribe.Privacy]
             </p>
         </form>
     }

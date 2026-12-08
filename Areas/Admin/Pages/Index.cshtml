@@ -53,14 +53,7 @@
                         <td>
                             @foreach (var (culture, state) in row.Languages)
                             {
-                                var (css, label) = state switch
-                                {
-                                    TranslationState.Source => ("text-bg-primary", "source"),
-                                    TranslationState.Manual => ("text-bg-success", "edited"),
-                                    TranslationState.Machine => ("text-bg-info", "auto"),
-                                    TranslationState.Outdated => ("text-bg-warning", "outdated"),
-                                    _ => ("text-bg-light border", "missing"),
-                                };
+                                var (css, label) = TranslationStatus.Badge(state);
                                 <span class="badge lang-status @css" title="@culture: @label">@culture.ToUpperInvariant() &middot; @label</span>
                             }
                         </td>

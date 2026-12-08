@@ -43,7 +43,10 @@ public sealed class SameBandHandler(ITenantContext tenant) : AuthorizationHandle
     }
 }
 
-/// <summary>Conservative security headers. Relax the CSP deliberately when embedding (e.g. YouTube) in later phases.</summary>
+/// <summary>
+/// Conservative security headers. The CSP is relaxed only where a feature needs it, each with its reason below
+/// (pictures resized in the browser, the editor's text styles, YouTube videos). Keep it that way when adding features.
+/// </summary>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next, IConfiguration config)
 {
     private readonly string _adminPrefix = "/" + config.GetValue("Admin:Path", "admin")!.Trim('/');

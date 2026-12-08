@@ -27,6 +27,13 @@ else
     </ol>
 </nav>
 
+@if (Model.IsDamaged)
+{
+    @* The message is shown above. No editor (and no editor script): saving it would overwrite the damaged entry with an empty one. *@
+    <a class="btn btn-outline-secondary" asp-page="/Content/Edit" asp-route-key="@Model.Key">Back to the list</a>
+    return;
+}
+
 @* Outside the form so it stays at the top of the screen for the whole editor; the buttons submit the form by its id. *@
 <div class="ee-actionbar">
     <h1 class="h4 mb-0 me-auto">@Model.Heading <small class="text-secondary">&middot; @Model.Definition.DefaultTitle</small></h1>

@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
@@ -14,6 +15,12 @@ public interface ITranslationService
 
     Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> texts, string fromCulture, string toCulture, TextFormat format, CancellationToken ct = default);
 }
+
+/// <summary>
+/// A translation couldn't be done. The message is written for the admin and is safe to show them;
+/// technical detail (status codes, the provider's reply) is logged where the failure happens, never put in the message.
+/// </summary>
+public sealed class TranslationFailedException(string message, Exception? inner = null) : Exception(message, inner);
 
 public sealed class TranslationOptions
 {
@@ -38,7 +45,8 @@ public sealed class NullTranslationService : ITranslationService
     public string ProviderName => "None";
 
     public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> texts, string fromCulture, string toCulture, TextFormat format, CancellationToken ct = default) =>
-        throw new InvalidOperationException("No translation provider is configured. Set Translation:Provider in appsettings.");
+        // Translation:Provider is "None" (or missing) in appsettings.
+        throw new TranslationFailedException("Machine translation isn't set up on this site.");
 }
 
 /// <summary>For development without an API key: marks text so the translation flow can be tested.</summary>
@@ -55,7 +63,7 @@ public sealed class FakeTranslationService : ITranslationService
 /// Azure AI Translator (free tier: 2 million characters/month).
 /// https://learn.microsoft.com/azure/ai-services/translator/
 /// </summary>
-public sealed class AzureTranslationService(HttpClient http, IOptions<TranslationOptions> options) : ITranslationService
+public sealed class AzureTranslationService(HttpClient http, IOptions<TranslationOptions> options, ILogger<AzureTranslationService> logger) : ITranslationService
 {
     private readonly AzureTranslatorOptions _options = options.Value.Azure;
 
@@ -64,8 +72,27 @@ public sealed class AzureTranslationService(HttpClient http, IOptions<Translatio
 
     public async Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> texts, string fromCulture, string toCulture, TextFormat format, CancellationToken ct = default)
     {
-        if (!IsConfigured) throw new InvalidOperationException("Azure Translator key is not configured (Translation:Azure:Key).");
+        if (!IsConfigured)
+        {
+            logger.LogWarning("Azure Translator is selected but Translation:Azure:Key is empty.");
+            throw new TranslationFailedException("Machine translation isn't set up on this site.");
+        }
         if (texts.Count == 0) return [];
+
+        try
+        {
+            return await SendAsync(texts, fromCulture, toCulture, format, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException
+                                   || (ex is TaskCanceledException && !ct.IsCancellationRequested)) // a timeout, not the admin leaving the page
+        {
+            logger.LogWarning(ex, "Azure Translator could not be reached or gave an unreadable reply ({From} to {To}).", fromCulture, toCulture);
+            throw new TranslationFailedException("The translation service couldn't be reached. Please try again in a few minutes.", ex);
+        }
+    }
+
+    private async Task<IReadOnlyList<string>> SendAsync(IReadOnlyList<string> texts, string fromCulture, string toCulture, TextFormat format, CancellationToken ct)
+    {
 
         var url = $"{_options.Endpoint.TrimEnd('/')}/translate?api-version=3.0" +
                   $"&from={Uri.EscapeDataString(fromCulture)}&to={Uri.EscapeDataString(toCulture)}" +
@@ -82,8 +109,13 @@ public sealed class AzureTranslationService(HttpClient http, IOptions<Translatio
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
+            // The reply can name the account, region or quota: log it, show the admin only a plain message.
             var detail = await response.Content.ReadAsStringAsync(ct);
-            throw new HttpRequestException($"Translation failed ({(int)response.StatusCode}): {detail}");
+            logger.LogWarning("Azure Translator refused a request ({From} to {To}): {Status} {Detail}",
+                fromCulture, toCulture, (int)response.StatusCode, detail);
+            throw new TranslationFailedException((int)response.StatusCode == 429
+                ? "The translation service is busy or this month's free allowance is used up. Please try again later."
+                : "The translation service didn't accept the request. Please try again later.");
         }
 
         var result = await response.Content.ReadFromJsonAsync<List<AzureResult>>(ct) ?? [];

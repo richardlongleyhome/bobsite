@@ -178,7 +178,7 @@
                                 <div class="mt-1">
                                     @foreach (var (culture, state) in entry.Languages)
                                     {
-                                        var (css, label) = EntryStatus.Badge(state);
+                                        var (css, label) = TranslationStatus.Badge(state);
                                         <span class="badge lang-status @css" title="@culture: @label">@culture.ToUpperInvariant() &middot; @label</span>
                                     }
                                 </div>
@@ -389,6 +389,97 @@
                                     formaction="@Url.Page("/Content/Edit", "Translate", new { key = Model.Key, target = editor.Culture, page = pageKey })">
                                 Auto-translate from @Model.SourceCulture.ToUpperInvariant()
                             </button>
+                        }
+                        @if (editor.UpdatedUtc is { } updated)
+                        {
+                            <span class="text-secondary small ms-auto">Last updated @updated.ToString("d MMM yyyy HH:mm") UTC</span>
+                        }
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+}
+
+@* ---- Fixed wording (Subscribe: the form's labels, button and messages) ---- *@
+@if (Model.WordingItems.Count > 0)
+{
+    <h2 class="h5 mt-4" id="wording">Form wording</h2>
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+        <span class="text-secondary small">
+            The words around the form, as visitors see them in each language.
+            @(otherLanguages > 0 ? "A box left empty shows the " + Model.SourceCulture.ToUpperInvariant() + " wording." : "")
+        </span>
+        @if (otherLanguages > 0)
+        {
+            <form method="post" asp-page-handler="TranslateWording" asp-route-key="@Model.Key">
+                <button type="submit" class="btn btn-sm btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                        title="Replaces the wording in all other languages with a fresh translation of the @Model.SourceCulture.ToUpperInvariant() wording">
+                    Auto-translate wording to all languages
+                </button>
+            </form>
+        }
+    </div>
+
+    <ul class="nav nav-tabs" role="tablist">
+        @foreach (var editor in Model.WordingEditors)
+        {
+            var active = editor.Culture == Model.Lang;
+            var id = $"wording-{editor.Culture}";
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(active ? "active" : "")" id="tab-@id" data-bs-toggle="tab" data-bs-target="#pane-@id"
+                        type="button" role="tab" aria-controls="pane-@id" aria-selected="@(active ? "true" : "false")">
+                    @BandCultureMiddleware.DisplayName(editor.Culture)
+                    @if (editor.Culture == Model.SourceCulture)
+                    {
+                        <span class="badge text-bg-primary">source</span>
+                    }
+                    else if (!editor.Exists)
+                    {
+                        <span class="badge text-bg-light border">missing</span>
+                    }
+                    else if (editor.IsOutdated)
+                    {
+                        <span class="badge text-bg-warning">outdated</span>
+                    }
+                    else if (editor.IsMachineTranslated)
+                    {
+                        <span class="badge text-bg-info">auto</span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content admin-card border-top-0 rounded-top-0">
+        @foreach (var editor in Model.WordingEditors)
+        {
+            var active = editor.Culture == Model.Lang;
+            var isSource = editor.Culture == Model.SourceCulture;
+            var id = $"wording-{editor.Culture}";
+            <div class="tab-pane fade @(active ? "show active" : "")" id="pane-@id" role="tabpanel" aria-labelledby="tab-@id" tabindex="0">
+                <form method="post" asp-page-handler="Wording" asp-route-key="@Model.Key">
+                    <input type="hidden" name="culture" value="@editor.Culture" />
+                    @foreach (var item in Model.WordingItems)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold mb-1" for="@id-@item.Key">@item.Label</label>
+                            <input class="form-control" id="@id-@item.Key" name="wording[@item.Key]" value="@editor.Texts[item.Key]"
+                                   placeholder="@editor.Fallbacks[item.Key]" maxlength="@item.MaxLength" lang="@editor.Culture" />
+                        </div>
+                    }
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <button type="submit" class="btn btn-primary">Save @editor.Culture.ToUpperInvariant() wording</button>
+                        @if (!isSource)
+                        {
+                            <button type="submit" class="btn btn-outline-primary" disabled="@(!Model.CanTranslate)"
+                                    formaction="@Url.Page("/Content/Edit", "TranslateWording", new { key = Model.Key, target = editor.Culture })">
+                                Auto-translate from @Model.SourceCulture.ToUpperInvariant()
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="text-secondary small">Empty a box to go back to the built-in wording.</span>
                         }
                         @if (editor.UpdatedUtc is { } updated)
                         {

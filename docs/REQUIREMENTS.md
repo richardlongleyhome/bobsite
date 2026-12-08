@@ -143,7 +143,7 @@ Added 5 December 2026, replacing the earlier idea of how the admin is reached.
 | 9.1 | A signed-in admin sees an Admin link in the site menu, to move easily between the site and the admin | Done | Admin's "View site" now opens in the same tab. |
 | 9.2 | Otherwise the admin page is reached only by a link the owner supplies; opening it signed out asks the person to sign in | Done | Returns them to the page they asked for after signing in. |
 | 9.3 | Only admins sign in; nobody else needs an account | Done | |
-| 9.4 | A Subscribe page where visitors choose which pages' additions they want to hear about and give their email address | Done | Choices: every switched-on page with entries except Home and Contact (Live Shows once). Listed in Admin → Mailing list, with removal. |
+| 9.4 | A Subscribe page where visitors choose which pages' additions they want to hear about and give their email address | Done | Choices: every switched-on page with entries except Home and Contact (Live Shows once). Listed in Admin → Mailing list, with removal. *8 Dec 2026:* the form's wording (the line above the choices, the email label, the button, the note under it, the thank-you message and the error messages) is edited and translated in Admin → Pages → Subscribe under "Form wording", like page titles; a box left empty shows the default language's wording, or the built-in English. |
 | 9.5 | How the mailing list sends emails | Planned | Must include confirming the address first and an unsubscribe link in every email. |
 
 ---

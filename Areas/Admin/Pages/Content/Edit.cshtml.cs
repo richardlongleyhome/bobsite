@@ -93,6 +93,16 @@ public class EditModel(
 
     public List<TileSummary> Tiles { get; } = [];
 
+    /// <summary>The page's fixed strings (Subscribe: the form's labels and messages), or none. See <see cref="Wordings"/>.</summary>
+    public IReadOnlyList<WordingItem> WordingItems { get; private set; } = [];
+
+    /// <param name="Texts">The saved wording; for the default language, the built-in English fills any string not yet written.</param>
+    /// <param name="Fallbacks">What visitors see for a string left empty: the default language's wording, or the built-in English.</param>
+    public record WordingEditor(string Culture, IReadOnlyDictionary<string, string> Texts, IReadOnlyDictionary<string, string> Fallbacks,
+        bool Exists, bool IsMachineTranslated, bool IsOutdated, DateTime? UpdatedUtc);
+
+    public List<WordingEditor> WordingEditors { get; } = [];
+
     /// <summary>
     /// Pages whose titles are edited on the page for <paramref name="def"/>. The sub-pages of a toggle group (Live Shows: Upcoming, Past)
     /// have no edit page of their own: their titles are the toggle's labels, edited with the group.
@@ -155,13 +165,39 @@ public class EditModel(
                 : pages.Count == 1 ? $"Title translated into {count} language(s). Review and edit as needed."
                 : $"Titles and labels translated ({count} in all). Review and edit as needed.";
         }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        catch (TranslationFailedException ex)
         {
             logger.LogWarning(ex, "Translation failed for page {PageKey}", Key);
             StatusMessage = $"Error: {ex.Message}";
         }
 
         return RedirectToPage(new { Key, Lang = string.IsNullOrEmpty(target) ? null : target });
+    }
+
+    /// <summary>Saves the page's fixed wording (Subscribe: the form's labels and messages) in one language.</summary>
+    /// <param name="wording">Wording key → text, from boxes named wording[key].</param>
+    public async Task<IActionResult> OnPostWordingAsync(string culture, Dictionary<string, string?> wording)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || Wordings.For(def.Key).Count == 0 || !Cultures.Contains(culture)) return NotFound();
+        await contentAdmin.SaveWordingAsync(def.Key, culture, wording);
+        StatusMessage = $"Saved {culture.ToUpperInvariant()} wording.";
+        return RedirectToPage(null, null, new { Key, Lang = culture }, "wording");
+    }
+
+    public async Task<IActionResult> OnPostTranslateWordingAsync(string? target)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || Wordings.For(def.Key).Count == 0) return NotFound();
+        try
+        {
+            var count = await contentAdmin.TranslateWordingAsync(def.Key, string.IsNullOrEmpty(target) ? null : [target], HttpContext.RequestAborted);
+            StatusMessage = count == 0 ? "Nothing to translate." : $"Wording translated into {count} language(s). Review and edit as needed.";
+        }
+        catch (TranslationFailedException ex)
+        {
+            logger.LogWarning(ex, "Wording translation failed for page {PageKey}", Key);
+            StatusMessage = $"Error: {ex.Message}";
+        }
+        return RedirectToPage(null, null, new { Key, Lang = string.IsNullOrEmpty(target) ? null : target }, "wording");
     }
 
     public async Task<IActionResult> OnPostSortAsync(EntrySortMode mode)
@@ -275,6 +311,29 @@ public class EditModel(
                 var heading = allRows.FirstOrDefault(c => c.PageKey == pageKey && c.Culture == SourceCulture)?.Title;
                 Tiles.Add(new TileSummary(category, heading is { Length: > 0 } ? heading : SiteMap.Get(pageKey).DefaultTitle,
                     links.Where(l => l.Category == category).ToList()));
+            }
+        }
+
+        WordingItems = Wordings.For(def.Key);
+        if (WordingItems.Count > 0)
+        {
+            var wordingRows = await db.PageWordings.AsNoTracking().Where(w => w.PageKey == def.Key).ToDictionaryAsync(w => w.Culture);
+            wordingRows.TryGetValue(SourceCulture, out var sourceRow);
+            var sourceTexts = Wordings.Read(sourceRow?.TextsJson);
+            var fallbacks = WordingItems.ToDictionary(i => i.Key, i => sourceTexts.GetValueOrDefault(i.Key) is { Length: > 0 } s ? s : i.Default);
+            foreach (var culture in Cultures)
+            {
+                wordingRows.TryGetValue(culture, out var row);
+                var texts = Wordings.Read(row?.TextsJson);
+                var isSource = culture == SourceCulture;
+                WordingEditors.Add(new WordingEditor(
+                    culture,
+                    isSource ? fallbacks : WordingItems.ToDictionary(i => i.Key, i => texts.GetValueOrDefault(i.Key, "")),
+                    isSource ? WordingItems.ToDictionary(i => i.Key, i => i.Default) : fallbacks,
+                    row is not null,
+                    row?.IsMachineTranslated ?? false,
+                    !isSource && row is not null && sourceRow is not null && row.UpdatedUtc < sourceRow.UpdatedUtc,
+                    row?.UpdatedUtc));
             }
         }
 

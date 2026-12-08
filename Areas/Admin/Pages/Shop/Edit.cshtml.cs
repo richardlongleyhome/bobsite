@@ -116,7 +116,7 @@ public class EditModel(
             var count = await contentAdmin.TranslateShopLinkAsync(Entity, string.IsNullOrEmpty(target) ? null : [target], HttpContext.RequestAborted);
             StatusMessage = count == 0 ? "Nothing to translate." : $"Translated into {count} language(s).";
         }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        catch (TranslationFailedException ex)
         {
             logger.LogWarning(ex, "Translation failed for shop link {Id}", Id);
             StatusMessage = $"Error: {ex.Message}";

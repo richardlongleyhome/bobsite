@@ -50,7 +50,7 @@ public sealed record ShopLinkView(int Id, string Label, string Description, stri
 /// Reads public-facing content for the current band, in the visitor's language,
 /// falling back to the band's default language. Scoped (one per request).
 /// </summary>
-public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
+public sealed class SiteContentService(AppDbContext db, ITenantContext tenant, ILogger<SiteContentService> logger)
 {
     private Dictionary<string, SitePage>? _pages;
     private Dictionary<string, string>? _titles;
@@ -82,6 +82,27 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
             key,
             row is { Title.Length: > 0 } ? row.Title : SiteMap.Get(key).DefaultTitle,
             row?.Culture ?? fallback);
+    }
+
+    /// <summary>A page's fixed wording (form labels, buttons, messages) in the visitor's language. See <see cref="Wordings"/>.</summary>
+    public async Task<WordingView> GetWordingAsync(string key)
+    {
+        var items = Wordings.For(key);
+        if (items.Count == 0) return new WordingView(new Dictionary<string, string>());
+
+        var culture = CurrentCulture;
+        var fallback = tenant.Current.DefaultCulture;
+        var rows = await db.PageWordings.AsNoTracking()
+            .Where(w => w.PageKey == key && (w.Culture == culture || w.Culture == fallback))
+            .ToListAsync();
+        var local = Wordings.Read(rows.FirstOrDefault(r => r.Culture == culture)?.TextsJson);
+        var source = Wordings.Read(rows.FirstOrDefault(r => r.Culture == fallback)?.TextsJson);
+
+        // Per string: this language's wording, otherwise the default language's, otherwise the built-in English.
+        return new WordingView(items.ToDictionary(i => i.Key, i =>
+            local.GetValueOrDefault(i.Key) is { Length: > 0 } l ? l
+            : source.GetValueOrDefault(i.Key) is { Length: > 0 } s ? s
+            : i.Default));
     }
 
     /// <summary>
@@ -122,6 +143,10 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant)
 
         var views = EntrySorting.Sort(visible, sort).Select(e =>
         {
+            // Visitors see a damaged entry as empty (or partly empty); log it so it can be repaired.
+            if (!EntryJson.IsReadable(e))
+                logger.LogError("Entry {EntryId} on page {PageKey} (band {BandId}) has saved data that can't be read.", e.Id, e.PageKey, e.BandId);
+
             var local = EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == culture)?.ContentJson);
             var source = culture == fallback ? local : EntryJson.DeserializeTexts(e.Texts.FirstOrDefault(t => t.Culture == fallback)?.ContentJson);
 

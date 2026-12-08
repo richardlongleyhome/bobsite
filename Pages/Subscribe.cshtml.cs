@@ -15,10 +15,11 @@ public class SubscribeModel(SiteContentService siteContent, MailingListService m
 
     public IReadOnlyList<SubscribeTopic> Topics { get; private set; } = [];
 
+    /// <summary>The form's labels, button and messages in the visitor's language (written by the band in the admin).</summary>
+    public WordingView Wording { get; private set; } = new(new Dictionary<string, string>());
+
+    // Checked in OnPostAsync rather than with validation attributes, so the error messages can be in the visitor's language.
     [BindProperty]
-    [Required(ErrorMessage = "Please enter your email address.")]
-    [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
-    [StringLength(MailingListService.EmailMaxLength)]
     public string? Email { get; set; }
 
     [BindProperty]
@@ -31,7 +32,11 @@ public class SubscribeModel(SiteContentService siteContent, MailingListService m
     [TempData]
     public bool Subscribed { get; set; }
 
-    protected override async Task LoadAsync() => Topics = await mailingList.GetTopicsAsync();
+    protected override async Task LoadAsync()
+    {
+        Topics = await mailingList.GetTopicsAsync();
+        Wording = await SiteContent.GetWordingAsync(PageKey);
+    }
 
     public async Task<IActionResult> OnPostAsync()
     {
@@ -46,15 +51,21 @@ public class SubscribeModel(SiteContentService siteContent, MailingListService m
         }
 
         if (Pages.Count == 0)
-            ModelState.AddModelError(nameof(Pages), "Please tick at least one page.");
+            ModelState.AddModelError(nameof(Pages), Wording[Wordings.Subscribe.TickAPage]);
+
+        var email = Email?.Trim();
+        if (string.IsNullOrEmpty(email))
+            ModelState.AddModelError(nameof(Email), Wording[Wordings.Subscribe.EmailMissing]);
+        else if (email.Length > MailingListService.EmailMaxLength || !new EmailAddressAttribute().IsValid(email))
+            ModelState.AddModelError(nameof(Email), Wording[Wordings.Subscribe.EmailInvalid]);
 
         if (!ModelState.IsValid)
             return Page();
 
-        if (!await mailingList.SubscribeAsync(Email!, Pages))
+        if (!await mailingList.SubscribeAsync(email!, Pages))
         {
             // The ticked pages were switched off (or never existed) while the form was open.
-            ModelState.AddModelError(nameof(Pages), "Please tick at least one page.");
+            ModelState.AddModelError(nameof(Pages), Wording[Wordings.Subscribe.TickAPage]);
             return Page();
         }
 

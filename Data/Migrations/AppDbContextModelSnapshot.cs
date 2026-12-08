@@ -375,6 +375,45 @@ namespace BobSite.Data.Migrations
                     b.ToTable("PageEntryTexts");
                 });
 
+            modelBuilder.Entity("BobSite.Data.Entities.PageWording", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BandId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("IsMachineTranslated")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PageKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("TextsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BandId", "PageKey", "Culture")
+                        .IsUnique();
+
+                    b.ToTable("PageWordings");
+                });
+
             modelBuilder.Entity("BobSite.Data.Entities.RegistrationInvite", b =>
                 {
                     b.Property<int>("Id")
@@ -848,6 +887,15 @@ namespace BobSite.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.PageWording", b =>
+                {
+                    b.HasOne("BobSite.Data.Entities.Band", null)
+                        .WithMany()
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BobSite.Data.Entities.RegistrationInvite", b =>

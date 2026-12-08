@@ -84,6 +84,7 @@ public class EntryModel(
 
         PageEntry? entry = null;
         if (!IsNew && (entry = await entryAdmin.FindAsync(Key, Id!.Value)) is null) return NotFound();
+        if (entry is not null && !EntryJson.IsReadable(entry)) return Damaged(entry);
 
         PostedDate = entry?.PostedDate ?? EntrySorting.Today;
         ExpiryDate = entry?.ExpiryDate;
@@ -97,6 +98,7 @@ public class EntryModel(
 
         PageEntry? entry = null;
         if (!IsNew && (entry = await entryAdmin.FindAsync(Key, Id!.Value)) is null) return NotFound();
+        if (entry is not null && !EntryJson.IsReadable(entry)) return Damaged(entry); // e.g. an editor tab opened before the damage
 
         EntrySubmission? submission = null;
         try
@@ -138,7 +140,7 @@ public class EntryModel(
                 StatusMessage = $"Saved, and translated into {count} language(s). Review and edit as needed.";
                 Lang = target ?? Lang;
             }
-            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+            catch (TranslationFailedException ex)
             {
                 logger.LogWarning(ex, "Translation failed for entry {EntryId}", saved.Id);
                 StatusMessage = $"Error: saved, but the translation failed: {ex.Message}";
@@ -174,6 +176,20 @@ public class EntryModel(
         {
             return BadRequest(new { error = ex.Message });
         }
+    }
+
+    /// <summary>True when the entry's saved data couldn't be read: the page shows a message instead of the editor.</summary>
+    public bool IsDamaged { get; private set; }
+
+    /// <summary>Refuses to edit an entry whose saved data is damaged, so it isn't overwritten with an empty one, and logs it for repair.</summary>
+    private PageResult Damaged(PageEntry entry)
+    {
+        logger.LogError("Entry {EntryId} on page {PageKey} (band {BandId}) has saved data that can't be read; editing refused so it isn't overwritten.",
+            entry.Id, Key, entry.BandId);
+        IsDamaged = true;
+        ErrorMessage = "This entry's saved content couldn't be read, so it can't be opened in the editor. "
+                       + "It has been left exactly as it is, so it can still be repaired. Please report this to whoever looks after the site.";
+        return Page();
     }
 
     private void LoadStored(PageEntry? entry)
@@ -214,7 +230,7 @@ public class EntryModel(
             {
                 code = c,
                 name = BandCultureMiddleware.DisplayName(c),
-                state = states is null ? null : EntryStatus.Badge(states[c]).Label,
+                state = states is null ? null : TranslationStatus.Badge(states[c]).Label,
             }),
             canTranslate = CanTranslate,
             fonts = TextStyles.Fonts.Select(f => new { name = f.Name, stack = f.Stack }),

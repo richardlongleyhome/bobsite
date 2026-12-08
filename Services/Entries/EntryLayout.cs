@@ -181,7 +181,22 @@ public static partial class EntryJson
 
     public static string Serialize(IReadOnlyDictionary<string, string> texts) => JsonSerializer.Serialize(texts, Options);
 
-    /// <summary>Reads stored layout JSON. Stored JSON was validated on save, so a failure here means corruption: fall back to empty.</summary>
+    /// <summary>
+    /// False if any of the entry's stored JSON (layout, or a language's texts) can't be read. Stored JSON is validated on save,
+    /// so this means the data was damaged. Check it before showing an entry in the editor: the readers below would show a
+    /// damaged entry as empty, and saving that would overwrite whatever could still be recovered.
+    /// </summary>
+    public static bool IsReadable(BobSite.Data.Entities.PageEntry entry) =>
+        CanRead<EntryLayout>(entry.LayoutJson) && entry.Texts.All(t => CanRead<Dictionary<string, string>>(t.ContentJson));
+
+    private static bool CanRead<T>(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return true;
+        try { JsonSerializer.Deserialize<T>(json, Options); return true; }
+        catch (JsonException) { return false; }
+    }
+
+    /// <summary>Reads stored layout JSON. A failure means damaged data (see <see cref="IsReadable"/>): falls back to empty.</summary>
     public static EntryLayout DeserializeLayout(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return new EntryLayout();

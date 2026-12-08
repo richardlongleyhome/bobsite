@@ -22,6 +22,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<BandLanguage> BandLanguages => Set<BandLanguage>();
     public DbSet<SitePage> SitePages => Set<SitePage>();
     public DbSet<PageContent> PageContents => Set<PageContent>();
+    public DbSet<PageWording> PageWordings => Set<PageWording>();
     public DbSet<PageEntry> PageEntries => Set<PageEntry>();
     public DbSet<PageEntryText> PageEntryTexts => Set<PageEntryText>();
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
@@ -54,6 +55,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
         });
 
         builder.Entity<PageContent>(e =>
+        {
+            e.HasIndex(p => new { p.BandId, p.PageKey, p.Culture }).IsUnique();
+            e.HasOne<Band>().WithMany().HasForeignKey(p => p.BandId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PageWording>(e =>
         {
             e.HasIndex(p => new { p.BandId, p.PageKey, p.Culture }).IsUnique();
             e.HasOne<Band>().WithMany().HasForeignKey(p => p.BandId).OnDelete(DeleteBehavior.Cascade);
