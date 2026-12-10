@@ -1,6 +1,7 @@
 @page
 @model IndexModel
 @using System.Globalization
+@using BobSite.Data.Entities
 @using BobSite.Infrastructure
 @using BobSite.Services.Entries
 @{
@@ -44,10 +45,10 @@
     <p class="text-secondary small">
         Shown behind every page, with a black layer over it so white text always stands out.
         Pictures are made smaller and stripped of camera details (such as location) before they're uploaded;
-        the file on your computer isn't changed.
+        the file on your computer isn't changed. Each page can choose a different background: Pages, then the page.
     </p>
     @* The browser resizes chosen files before this form is posted (js/background-settings.js). *@
-    <form method="post" asp-page-handler="Background" enctype="multipart/form-data" id="background-form">
+    <form method="post" asp-page-handler="Background" enctype="multipart/form-data" id="background-form" data-bg-form>
         <div class="row g-4 mb-3">
             @foreach (var (name, label, help, current) in new[]
             {
@@ -78,6 +79,52 @@
                 </div>
             }
         </div>
+        @{
+            var hasVideo = BackgroundImage.IsValid(Model.Band.BackgroundVideo);
+        }
+        <div class="row g-4 mb-3">
+            <div class="col-md-6">
+                <label class="form-label" for="video">Background video (optional)</label>
+                <div class="bg-video-preview mb-2">
+                    @if (hasVideo)
+                    {
+                        <video src="@Model.Band.BackgroundVideo" muted loop playsinline controls preload="metadata" aria-label="Current background video"></video>
+                    }
+                    else
+                    {
+                        <span class="bg-preview-empty">No video</span>
+                    }
+                </div>
+                <input type="file" class="form-control" id="video" name="video" accept="video/mp4,.mp4"
+                       data-max-bytes="@BobSite.Services.Media.MediaService.MaxVideoBytes" />
+                <div class="form-text">
+                    A short, silent MP4 that loops, at most @(BobSite.Services.Media.MediaService.MaxVideoBytes / 1024 / 1024) MB (under 5 MB loads quickest).
+                    It's used on all screens, cropped to fit like the picture. The picture shows while it loads, and in its place for visitors
+                    who have asked their device for less motion.
+                </div>
+                @if (hasVideo)
+                {
+                    <div class="form-check mt-1">
+                        <input class="form-check-input" type="checkbox" name="removeVideo" value="true" id="remove-video" />
+                        <label class="form-check-label small" for="remove-video">Remove this video</label>
+                    </div>
+                }
+            </div>
+            <div class="col-md-6">
+                <fieldset>
+                    <legend class="form-label fs-6 mb-1">Show on every page</legend>
+                    @foreach (var (value, label) in new[] { (BackgroundKind.Picture, "The picture"), (BackgroundKind.Video, "The video") })
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="defaultBackground" id="default-@value" value="@value"
+                                   checked="@(Model.Band.BackgroundDefault == value)" />
+                            <label class="form-check-label" for="default-@value">@label</label>
+                        </div>
+                    }
+                    <div class="form-text">Unless a page chooses otherwise.</div>
+                </fieldset>
+            </div>
+        </div>
         <div class="mb-3 bg-darkness">
             <label for="darkness" class="form-label">Darkness of the black layer: <output id="darkness-value" for="darkness">@Model.Band.BackgroundDarkness%</output></label>
             <input type="range" class="form-range" id="darkness" name="darkness" min="@BackgroundImage.MinDarkness" max="@BackgroundImage.MaxDarkness" step="5"
@@ -94,10 +141,10 @@
                     <label class="form-check-label" for="focus-@value">@label</label>
                 </div>
             }
-            <div class="form-text">A tall picture is cropped top and bottom on wide screens: choose the part to keep, such as the top for a face.</div>
+            <div class="form-text">The picture and video are cropped to fit each screen (a tall picture loses its top and bottom on wide screens): choose the part to keep, such as the top for a face.</div>
         </fieldset>
         <button type="submit" class="btn btn-primary">Save background</button>
-        <span class="small text-secondary ms-2" id="background-status" role="status"></span>
+        <span class="small text-secondary ms-2" data-bg-status role="status"></span>
     </form>
 </div>
 

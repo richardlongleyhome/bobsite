@@ -107,4 +107,33 @@
         playing = { frame, thumb };
         frame.focus();
     });
+
+    // ---- Background video ------------------------------------------------------
+    // The layout only names the video (data-src); it starts loading once the page itself has loaded, so the text and
+    // logo come first. The picture underneath shows until it plays, and stays if it can't play, for visitors who ask
+    // for less motion, and for phones in data-saver mode.
+    const bgVideo = document.querySelector('.site-bg-video[data-src]');
+    if (bgVideo) {
+        const layer = bgVideo.parentElement;
+        const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const saveData = navigator.connection && navigator.connection.saveData;
+
+        const stop = () => { bgVideo.pause(); layer.classList.remove('is-playing'); };
+        const start = () => {
+            if (lessMotion.matches || saveData) return;
+            if (!bgVideo.getAttribute('src')) {
+                bgVideo.muted = true;   // browsers only autoplay silent video
+                bgVideo.src = bgVideo.dataset.src;
+            }
+            const p = bgVideo.play();
+            if (p && p.catch) p.catch(stop);   // autoplay refused (e.g. low-power mode): keep the picture
+        };
+
+        bgVideo.addEventListener('playing', () => layer.classList.add('is-playing'));
+        bgVideo.addEventListener('error', stop);
+        lessMotion.addEventListener('change', () => lessMotion.matches ? stop() : start());
+
+        if (document.readyState === 'complete') start();
+        else window.addEventListener('load', start, { once: true });
+    }
 })();

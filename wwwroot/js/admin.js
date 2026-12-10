@@ -126,3 +126,28 @@ if (new URLSearchParams(location.search).has('saved')) {
     url.searchParams.delete('saved');
     history.replaceState(null, '', url);
 }
+
+// Files with a size limit (<input type="file" data-max-bytes="…">, such as background videos): refused straight away
+// if too big, rather than after a long upload. The server checks again. While a form with a chosen video is being sent,
+// its submit button says so, as a video can take a while to upload.
+document.addEventListener('change', e => {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.dataset.maxBytes) return;
+    const file = input.files && input.files[0];
+    const max = Number(input.dataset.maxBytes);
+    if (file && file.size > max) {
+        input.value = '';
+        AdminUi.notice(`That file is ${(file.size / 1048576).toFixed(1)} MB; the most is ${Math.round(max / 1048576)} MB. Make the clip shorter or compress it more.`, 'error');
+    }
+});
+document.addEventListener('submit', e => {
+    const form = e.target;
+    const hasVideo = [...form.querySelectorAll('input[type=file][accept*="video"]')].some(i => i.files && i.files.length > 0);
+    if (!hasVideo || e.defaultPrevented) return;
+    const button = e.submitter || form.querySelector('button[type=submit]');
+    if (button) {
+        button.textContent = 'Uploading video…';
+        // Disabled after the browser has collected the form, so the button's own name/value is still sent.
+        setTimeout(() => { button.disabled = true; }, 0);
+    }
+});

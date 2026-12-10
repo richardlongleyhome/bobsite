@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using BobSite.Data;
 using BobSite.Data.Entities;
+using BobSite.Infrastructure;
 using BobSite.Services;
 using BobSite.Services.Entries;
 using BobSite.Services.Media;
@@ -66,6 +67,17 @@ public class EditModel(
     /// <summary>Home page only: the band's logo, shown in place of the title.</summary>
     public bool ShowsLogo => Key == PageKeys.Home;
     public string? Logo { get; private set; }
+
+    /// <summary>This page's background choice and its own files (kept when the choice changes).</summary>
+    public PageBackgroundMode BackgroundMode { get; private set; }
+    public string? OwnPicture { get; private set; }
+    public string? OwnPhonePicture { get; private set; }
+    public string? OwnVideo { get; private set; }
+
+    /// <summary>The site's backgrounds (Settings), for the choices that use them.</summary>
+    public TenantInfo Site => tenant.Current;
+    public bool SiteHasPicture => Infrastructure.BackgroundImage.IsValid(Site.BackgroundLandscape) || Infrastructure.BackgroundImage.IsValid(Site.BackgroundPortrait);
+    public bool SiteHasVideo => Infrastructure.BackgroundImage.IsValid(Site.BackgroundVideo);
 
     [TempData]
     public string? StatusMessage { get; set; }
@@ -252,6 +264,58 @@ public class EditModel(
         return RedirectToPage(new { Key });
     }
 
+    /// <summary>
+    /// This page's background: the site's default, always the site's picture or video, or a picture (with an optional phone version)
+    /// or a video of its own. New files replace the page's current ones; pictures are resized in the browser first.
+    /// </summary>
+    public async Task<IActionResult> OnPostBackgroundAsync(PageBackgroundMode mode, IFormFile? picture, IFormFile? phonePicture,
+        IFormFile? video, bool removePhone)
+    {
+        if (!SiteMap.TryGet(Key, out var def) || PageBackgrounds.OwnerKey(def.Key) != def.Key || !Enum.IsDefined(mode)) return NotFound();
+        var page = await db.SitePages.FirstOrDefaultAsync(p => p.PageKey == def.Key);
+        if (page is null) return NotFound();
+
+        try
+        {
+            if (picture is { Length: > 0 })
+                page.BackgroundPicture = MediaService.UrlFor((await media.SaveAsync(picture, 0, 0, HttpContext.RequestAborted)).FileName);
+            if (removePhone)
+                page.BackgroundPhonePicture = null;
+            else if (phonePicture is { Length: > 0 })
+                page.BackgroundPhonePicture = MediaService.UrlFor((await media.SaveAsync(phonePicture, 0, 0, HttpContext.RequestAborted)).FileName);
+            if (video is { Length: > 0 })
+                page.BackgroundVideo = MediaService.UrlFor((await media.SaveVideoAsync(video, HttpContext.RequestAborted)).FileName);
+        }
+        catch (InvalidDataException ex)
+        {
+            logger.LogInformation("Page background upload refused: {Reason}", ex.Message);
+            StatusMessage = "Error: " + ex.Message;
+            return RedirectToPage(null, null, new { Key }, "background");
+        }
+
+        // A choice needs its file: say what's missing, but keep any file just uploaded.
+        string? missing = mode switch
+        {
+            PageBackgroundMode.SiteVideo when Site.BackgroundVideo is null => "The site has no video yet: upload one in Settings first.",
+            PageBackgroundMode.OwnPicture when page.BackgroundPicture is null => "Choose a picture for this page.",
+            PageBackgroundMode.OwnVideo when page.BackgroundVideo is null => "Choose a video for this page.",
+            _ => null,
+        };
+        if (missing is null) page.BackgroundMode = mode;
+        await db.SaveChangesAsync();
+        tenantStore.Invalidate();
+
+        StatusMessage = missing is not null ? "Error: " + missing : mode switch
+        {
+            PageBackgroundMode.Site => "This page now shows the site's background.",
+            PageBackgroundMode.SitePicture => "This page now always shows the site's picture.",
+            PageBackgroundMode.SiteVideo => "This page now always shows the site's video.",
+            PageBackgroundMode.OwnPicture => "This page now shows its own picture.",
+            _ => "This page now shows its own video.",
+        };
+        return RedirectToPage(null, null, new { Key }, "background");
+    }
+
     public async Task<IActionResult> OnPostMoveAsync(int id, int direction)
     {
         if (!SiteMap.TryGet(Key, out var def) || !def.HasEntries || def.SingleEntry) return NotFound();
@@ -273,6 +337,12 @@ public class EditModel(
         Definition = def;
         ViewData["AdminSection"] = "pages";
         if (ShowsLogo) Logo = tenant.Current.Logo;
+
+        var settings = await db.SitePages.AsNoTracking().FirstOrDefaultAsync(p => p.PageKey == def.Key);
+        BackgroundMode = settings?.BackgroundMode ?? PageBackgroundMode.Site;
+        OwnPicture = settings?.BackgroundPicture;
+        OwnPhonePicture = settings?.BackgroundPhonePicture;
+        OwnVideo = settings?.BackgroundVideo;
 
         var titlePages = TitlePages(def);
         var titleKeys = titlePages.Select(p => p.Key).ToList();

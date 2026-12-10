@@ -71,20 +71,24 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
     /// <summary>
     /// Background pictures, the darkness of the black layer over them, and which part stays in view when cropped. The main picture is used on every
     /// screen; the phone picture, if there is one, replaces it on screens taller than they are wide.
-    /// A new file replaces the current picture; "remove" clears it. Files are resized in the browser first.
+    /// A new file replaces the current picture; "remove" clears it. Pictures are resized in the browser first.
+    /// The video (MP4, stored as uploaded) plays over the picture on every screen when it is the default, or on pages that choose it.
     /// </summary>
-    public async Task<IActionResult> OnPostBackgroundAsync(IFormFile? mainPicture, IFormFile? phonePicture,
-        bool removeMain, bool removePhone, int darkness, int focus)
+    public async Task<IActionResult> OnPostBackgroundAsync(IFormFile? mainPicture, IFormFile? phonePicture, IFormFile? video,
+        bool removeMain, bool removePhone, bool removeVideo, BackgroundKind defaultBackground, int darkness, int focus)
     {
         await LoadAsync();
         try
         {
             if (removeMain) Band.BackgroundLandscape = null;
             if (removePhone) Band.BackgroundPortrait = null;
+            if (removeVideo) Band.BackgroundVideo = null;
             if (mainPicture is { Length: > 0 })
                 Band.BackgroundLandscape = MediaService.UrlFor((await media.SaveAsync(mainPicture, 0, 0, HttpContext.RequestAborted)).FileName);
             if (phonePicture is { Length: > 0 })
                 Band.BackgroundPortrait = MediaService.UrlFor((await media.SaveAsync(phonePicture, 0, 0, HttpContext.RequestAborted)).FileName);
+            if (video is { Length: > 0 })
+                Band.BackgroundVideo = MediaService.UrlFor((await media.SaveVideoAsync(video, HttpContext.RequestAborted)).FileName);
         }
         catch (InvalidDataException ex)
         {
@@ -96,10 +100,16 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
 
         Band.BackgroundDarkness = Math.Clamp(darkness, BackgroundImage.MinDarkness, BackgroundImage.MaxDarkness);
         Band.BackgroundFocus = BackgroundImage.FocusOptions.Any(o => o.Value == focus) ? focus : BackgroundImage.DefaultFocus;
+
+        // The video can only be the default if there is one.
+        var wantedVideo = defaultBackground == BackgroundKind.Video;
+        Band.BackgroundDefault = wantedVideo && Band.BackgroundVideo is not null ? BackgroundKind.Video : BackgroundKind.Picture;
         await db.SaveChangesAsync();
         tenantStore.Invalidate();
 
-        StatusMessage = "Background saved.";
+        StatusMessage = wantedVideo && Band.BackgroundVideo is null
+            ? "Error: there's no video yet, so the site still shows the picture. Everything else was saved."
+            : "Background saved.";
         return RedirectToPage();
     }
 

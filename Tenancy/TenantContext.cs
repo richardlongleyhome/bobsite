@@ -12,7 +12,13 @@ public sealed record TenantInfo(
     int BackgroundDarkness,
     int BackgroundFocus,
     string? DefaultFont,
-    string? Logo);
+    string? Logo,
+    string? BackgroundVideo,
+    Data.Entities.BackgroundKind BackgroundDefault,
+    IReadOnlyDictionary<string, PageBackgroundInfo> PageBackgrounds);
+
+/// <summary>A page's background choice and its own files (only pages that don't simply follow the site are listed).</summary>
+public sealed record PageBackgroundInfo(Data.Entities.PageBackgroundMode Mode, string? Picture, string? PhonePicture, string? Video);
 
 /// <summary>The band for the current request. Scoped; set by <see cref="TenantResolutionMiddleware"/>.</summary>
 public interface ITenantContext

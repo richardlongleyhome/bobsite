@@ -270,7 +270,7 @@ public static partial class EntryJson
                     {
                         if (photo is null) return "Invalid gallery photo.";
                         foreach (var file in new[] { photo.Image, photo.Thumb })
-                            if (file is null || !Media.MediaService.IsValidFileName(file) || !mediaExists(file))
+                            if (file is null || !Media.MediaService.IsPictureFileName(file) || !mediaExists(file))
                                 return "A gallery photo could not be found. Please upload it again.";
                         photo.Width = photo.Width is > 0 and <= 10_000 ? photo.Width : null;
                         photo.Height = photo.Height is > 0 and <= 10_000 ? photo.Height : null;
@@ -281,7 +281,7 @@ public static partial class EntryJson
                 }
                 else if (item.Type == ItemType.Image)
                 {
-                    if (item.Image is null || !Media.MediaService.IsValidFileName(item.Image) || !mediaExists(item.Image))
+                    if (item.Image is null || !Media.MediaService.IsPictureFileName(item.Image) || !mediaExists(item.Image))
                         return "A picture could not be found. Please upload it again.";
                     item.Width = item.Width is > 0 and <= 10_000 ? item.Width : null;
                     item.Height = item.Height is > 0 and <= 10_000 ? item.Height : null;

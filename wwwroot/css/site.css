@@ -27,21 +27,48 @@ body {
 
 /* ---- Background --------------------------------------------------------
    A fixed layer rather than background-attachment:fixed, which is broken on iOS.
-   --bg-landscape / --bg-portrait come from /band.css (per band). */
+   --bg-landscape / --bg-portrait come from /band.css (per band, and per page for pages with their own picture).
+   Layers, bottom to top: the picture, the video (fades in once it plays), the black layer (::after). */
 .site-bg {
     position: fixed;
     inset: 0;
     z-index: -1;
+    overflow: hidden;
     background-color: #0d0d10;
-    background-image: var(--site-overlay), var(--bg-portrait, var(--bg-landscape, var(--site-fallback)));
+    background-image: var(--bg-portrait, var(--bg-landscape, var(--site-fallback)));
     background-size: cover;
     background-position: var(--bg-position, center);
 }
 
 @media (orientation: landscape) {
     .site-bg {
-        background-image: var(--site-overlay), var(--bg-landscape, var(--bg-portrait, var(--site-fallback)));
+        background-image: var(--bg-landscape, var(--bg-portrait, var(--site-fallback)));
     }
+}
+
+.site-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--site-overlay);
+}
+
+.site-bg-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--bg-position, center);
+    opacity: 0;
+    transition: opacity 1s ease;
+    pointer-events: none;
+}
+
+.site-bg.is-playing .site-bg-video { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    .site-bg-video { display: none; }
 }
 
 /* ---- Header / menu ------------------------------------------------------ */

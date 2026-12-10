@@ -378,6 +378,20 @@ main h1 { font-weight: 600; }
 .bg-preview-empty { position: absolute; bottom: .4rem; right: .6rem; color: #9a9aa5; font-size: .8rem; }
 .bg-darkness { max-width: 28rem; }
 
+/* Background video preview: the video as uploaded, with its controls (the black layer isn't shown over it). */
+.bg-video-preview {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    max-height: 220px;
+    border-radius: .4rem;
+    background: #0d0d10;
+    overflow: hidden;
+}
+.bg-video-preview video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* A page's background choice: the uploads for its own picture or video show under the matching option. */
+.page-bg-own { margin: .4rem 0 .8rem 1.6rem; }
+
 /* Home page logo preview: on the site's dark colour, so a transparent PNG looks as it will on the site. */
 .logo-preview {
     display: flex;

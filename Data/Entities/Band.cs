@@ -32,6 +32,13 @@ public class Band
     /// <summary>Which part of the picture stays in view when the screen crops it: 0 = top, 50 = middle, 100 = bottom.</summary>
     public int BackgroundFocus { get; set; } = Infrastructure.BackgroundImage.DefaultFocus;
 
+    /// <summary>Silent looping background video (MP4), used on every screen. Site-relative path; null = none.</summary>
+    [MaxLength(500)]
+    public string? BackgroundVideo { get; set; }
+
+    /// <summary>What the site shows behind its pages unless a page chooses otherwise: the picture or the video.</summary>
+    public BackgroundKind BackgroundDefault { get; set; } = BackgroundKind.Picture;
+
     /// <summary>Font for entry text that has no font of its own (one of <see cref="Services.Entries.TextStyles.Fonts"/>). Null = the site's standard font.</summary>
     [MaxLength(200)]
     public string? DefaultFont { get; set; }
@@ -70,4 +77,11 @@ public class BandLanguage : IBandScoped
 
     public bool IsEnabled { get; set; } = true;
     public int SortOrder { get; set; }
+}
+
+/// <summary>The kinds of background the site has (Settings). The picture also stands in for the video while it loads.</summary>
+public enum BackgroundKind
+{
+    Picture = 0,
+    Video = 1,
 }

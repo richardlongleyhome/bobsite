@@ -1,6 +1,8 @@
 using System.Text;
+using BobSite.Data.Entities;
 using BobSite.Localization;
 using BobSite.Services.Media;
+using BobSite.Site;
 using BobSite.Tenancy;
 
 namespace BobSite.Infrastructure;
@@ -52,6 +54,15 @@ public static class SiteEndpoints
             css.Append($"--site-overlay:{BackgroundImage.Overlay(t.BackgroundDarkness)};");
             css.Append($"--bg-position:center {Math.Clamp(t.BackgroundFocus, 0, 100)}%;");
             css.Append('}');
+
+            // Pages with a picture of their own: the layout marks the background layer with the page's key (data-page).
+            // Both variables are set, so a page without its own phone picture doesn't pick up the site's.
+            foreach (var (key, page) in t.PageBackgrounds)
+            {
+                if (page.Mode != PageBackgroundMode.OwnPicture || !BackgroundImage.IsValid(page.Picture) || !SiteMap.TryGet(key, out _)) continue;
+                var phone = BackgroundImage.IsValid(page.PhonePicture) ? page.PhonePicture : page.Picture;
+                css.Append($".site-bg[data-page=\"{key}\"]{{--bg-landscape:url(\"{page.Picture}\");--bg-portrait:url(\"{phone}\");}}");
+            }
             return Results.Text(css.ToString(), "text/css; charset=utf-8");
         });
     }
@@ -86,5 +97,43 @@ public static class BackgroundImage
             return false;
         if (value.StartsWith('/') && !value.StartsWith("//")) return true;
         return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+    }
+}
+
+/// <summary>What a public page shows behind it, worked out from Settings and the page's own choice.</summary>
+/// <param name="PicturePage">The page whose own pictures to show (see /band.css), or null for the site's pictures.</param>
+/// <param name="Video">The video to play over the picture, or null for the picture alone.</param>
+public sealed record ResolvedBackground(string? PicturePage, string? Video);
+
+public static class PageBackgrounds
+{
+    /// <summary>
+    /// The page whose background choice applies: a toggle sub-page (Live Shows: Upcoming, Past) has no edit page of its own,
+    /// so it follows its group.
+    /// </summary>
+    public static string? OwnerKey(string? pageKey)
+    {
+        if (pageKey is null || !SiteMap.TryGet(pageKey, out var def)) return null;
+        return def.ParentKey is not null && SiteMap.Get(def.ParentKey) is { ChildrenOnPage: true } parent ? parent.Key : def.Key;
+    }
+
+    /// <param name="pageKey">The page being shown, or null for pages outside the site map (such as the error page).</param>
+    public static ResolvedBackground Resolve(TenantInfo t, string? pageKey)
+    {
+        var siteVideo = BackgroundImage.IsValid(t.BackgroundVideo) ? t.BackgroundVideo : null;
+        var siteDefault = new ResolvedBackground(null, t.BackgroundDefault == BackgroundKind.Video ? siteVideo : null);
+
+        var key = OwnerKey(pageKey);
+        if (key is null || !t.PageBackgrounds.TryGetValue(key, out var page)) return siteDefault;
+
+        // A choice whose file is missing falls back to the site's default rather than showing nothing.
+        return page.Mode switch
+        {
+            PageBackgroundMode.SitePicture => new ResolvedBackground(null, null),
+            PageBackgroundMode.SiteVideo when siteVideo is not null => new ResolvedBackground(null, siteVideo),
+            PageBackgroundMode.OwnPicture when BackgroundImage.IsValid(page.Picture) => new ResolvedBackground(key, null),
+            PageBackgroundMode.OwnVideo when BackgroundImage.IsValid(page.Video) => new ResolvedBackground(null, page.Video),
+            _ => siteDefault,
+        };
     }
 }

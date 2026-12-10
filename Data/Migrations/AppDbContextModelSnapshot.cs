@@ -107,6 +107,9 @@ namespace BobSite.Data.Migrations
                     b.Property<int>("BackgroundDarkness")
                         .HasColumnType("int");
 
+                    b.Property<int>("BackgroundDefault")
+                        .HasColumnType("int");
+
                     b.Property<int>("BackgroundFocus")
                         .HasColumnType("int");
 
@@ -115,6 +118,10 @@ namespace BobSite.Data.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("BackgroundPortrait")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("BackgroundVideo")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
@@ -543,6 +550,21 @@ namespace BobSite.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BackgroundMode")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BackgroundPhonePicture")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("BackgroundPicture")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("BackgroundVideo")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("BandId")
                         .HasColumnType("int");

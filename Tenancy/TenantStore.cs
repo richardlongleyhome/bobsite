@@ -71,7 +71,16 @@ public sealed class TenantStore(IServiceScopeFactory scopeFactory, IMemoryCache 
         cultures.Remove(band.DefaultCulture);
         cultures.Insert(0, band.DefaultCulture);
 
+        // Pages that don't just follow the site's background (most pages do, so this is usually empty).
+        var pageBackgrounds = await db.SitePages
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(p => p.BandId == bandId && p.BackgroundMode != Data.Entities.PageBackgroundMode.Site)
+            .ToDictionaryAsync(p => p.PageKey,
+                p => new PageBackgroundInfo(p.BackgroundMode, p.BackgroundPicture, p.BackgroundPhonePicture, p.BackgroundVideo), ct);
+
         return new TenantInfo(band.Id, band.Name, band.Slug, band.DefaultCulture, cultures,
-            band.BackgroundLandscape, band.BackgroundPortrait, band.BackgroundDarkness, band.BackgroundFocus, band.DefaultFont, band.Logo);
+            band.BackgroundLandscape, band.BackgroundPortrait, band.BackgroundDarkness, band.BackgroundFocus, band.DefaultFont, band.Logo,
+            band.BackgroundVideo, band.BackgroundDefault, pageBackgrounds);
     }
 }

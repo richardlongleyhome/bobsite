@@ -3,6 +3,7 @@
 @using BobSite.Data.Entities
 @using BobSite.Localization
 @using BobSite.Services.Entries
+@using BobSite.Site
 @{
     ViewData["Title"] = $"Edit {Model.Definition.DefaultTitle}";
     var otherLanguages = Model.Cultures.Count - 1;
@@ -490,4 +491,118 @@
             </div>
         }
     </div>
+}
+
+@* ---- Background: the site's default (Settings), one of the site's backgrounds, or a picture or video for this page only ---- *@
+@{
+    var siteDefaultLabel = Model.Site.BackgroundDefault == BackgroundKind.Video && Model.SiteHasVideo ? "the video" : "the picture";
+    var hasOwnPhone = BobSite.Infrastructure.BackgroundImage.IsValid(Model.OwnPhonePicture);
+    var hasOwnVideo = BobSite.Infrastructure.BackgroundImage.IsValid(Model.OwnVideo);
+    var maxVideoMb = BobSite.Services.Media.MediaService.MaxVideoBytes / 1024 / 1024;
+}
+<div class="admin-card" id="background">
+    <h2 class="h5">Background</h2>
+    <p class="text-secondary small">
+        What shows behind this page. The site's picture and video, the darkness of the black layer and the part kept in view are set in
+        <a asp-page="/Settings/Index">Settings</a>.
+        @if (Model.Definition.ChildrenAsToggle)
+        {
+            <text>Used for all of this page's views (@string.Join(" and ", SiteMap.ChildrenOf(Model.Key).Select(c => c.DefaultTitle))).</text>
+        }
+    </p>
+    <form method="post" asp-page-handler="Background" asp-route-key="@Model.Key" enctype="multipart/form-data" data-bg-form
+          data-darkness="@Model.Site.BackgroundDarkness" data-focus="@Model.Site.BackgroundFocus">
+        <fieldset class="mb-3">
+            <legend class="visually-hidden">Background for this page</legend>
+
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="mode" id="bg-mode-site" value="@PageBackgroundMode.Site"
+                       checked="@(Model.BackgroundMode == PageBackgroundMode.Site)" />
+                <label class="form-check-label" for="bg-mode-site">Same as the site (now @siteDefaultLabel)</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="mode" id="bg-mode-site-picture" value="@PageBackgroundMode.SitePicture"
+                       checked="@(Model.BackgroundMode == PageBackgroundMode.SitePicture)" />
+                <label class="form-check-label" for="bg-mode-site-picture">
+                    Always the site's picture@(Model.SiteHasPicture ? "" : " (none yet: a plain dark background)")
+                </label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="mode" id="bg-mode-site-video" value="@PageBackgroundMode.SiteVideo"
+                       checked="@(Model.BackgroundMode == PageBackgroundMode.SiteVideo)" disabled="@(!Model.SiteHasVideo)" />
+                <label class="form-check-label" for="bg-mode-site-video">
+                    Always the site's video@(Model.SiteHasVideo ? "" : " (none yet: upload one in Settings)")
+                </label>
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="mode" id="bg-mode-own-picture" value="@PageBackgroundMode.OwnPicture"
+                       checked="@(Model.BackgroundMode == PageBackgroundMode.OwnPicture)" />
+                <label class="form-check-label" for="bg-mode-own-picture">A picture for this page only</label>
+            </div>
+            <div class="page-bg-own row g-3">
+                @foreach (var (name, label, help, current) in new[]
+                {
+                    ("picture", "Picture", "Used on all screens.", Model.OwnPicture),
+                    ("phonePicture", "Different picture for phones (optional)", "Replaces the one beside it on screens taller than they are wide.", Model.OwnPhonePicture),
+                })
+                {
+                    var has = BobSite.Infrastructure.BackgroundImage.IsValid(current);
+                    <div class="col-md-6">
+                        <label class="form-label small mb-1" for="bg-@name">@label</label>
+                        <div class="bg-preview mb-2" data-bg-preview="@name" data-current="@(has ? current : null)">
+                            <span class="bg-preview-text">@Model.Site.Name</span>
+                            @if (!has)
+                            {
+                                <span class="bg-preview-empty">No picture</span>
+                            }
+                        </div>
+                        <input type="file" class="form-control form-control-sm" id="bg-@name" name="@name"
+                               accept="image/jpeg,image/png,image/webp" data-bg-input="@name" data-selects="@PageBackgroundMode.OwnPicture" />
+                        <div class="form-text">@help</div>
+                        @if (name == "phonePicture" && hasOwnPhone)
+                        {
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" name="removePhone" value="true" id="bg-remove-phone" />
+                                <label class="form-check-label small" for="bg-remove-phone">Remove this picture</label>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="mode" id="bg-mode-own-video" value="@PageBackgroundMode.OwnVideo"
+                       checked="@(Model.BackgroundMode == PageBackgroundMode.OwnVideo)" />
+                <label class="form-check-label" for="bg-mode-own-video">A video for this page only</label>
+            </div>
+            <div class="page-bg-own row g-3">
+                <div class="col-md-6">
+                    <div class="bg-video-preview mb-2">
+                        @if (hasOwnVideo)
+                        {
+                            <video src="@Model.OwnVideo" muted loop playsinline controls preload="metadata" aria-label="This page's background video"></video>
+                        }
+                        else
+                        {
+                            <span class="bg-preview-empty">No video</span>
+                        }
+                    </div>
+                    <input type="file" class="form-control form-control-sm" id="bg-video" name="video" accept="video/mp4,.mp4"
+                           aria-label="Video for this page" data-max-bytes="@BobSite.Services.Media.MediaService.MaxVideoBytes"
+                           data-selects="@PageBackgroundMode.OwnVideo" />
+                    <div class="form-text">
+                        A short, silent MP4 that loops, at most @maxVideoMb MB. The site's picture shows while it loads, and for visitors who
+                        have asked their device for less motion.
+                    </div>
+                </div>
+            </div>
+        </fieldset>
+        <button type="submit" class="btn btn-primary">Save background</button>
+        <span class="small text-secondary ms-2" data-bg-status role="status"></span>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/background-settings.js" asp-append-version="true"></script>
 }

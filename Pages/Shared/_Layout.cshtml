@@ -26,6 +26,7 @@
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
     var title = ViewData["Title"] as string;
     var fullTitle = string.IsNullOrEmpty(title) || title == tenant.Name ? tenant.Name : $"{title} | {tenant.Name}";
+    var background = PageBackgrounds.Resolve(tenant, currentKey);
 }
 <!DOCTYPE html>
 <html lang="@culture" data-bs-theme="dark">
@@ -38,8 +39,16 @@
     <link rel="stylesheet" href="/band.css" />
 </head>
 <body>
-    @* Darkened background: landscape on wide screens, portrait on phones (see site.css). *@
-    <div class="site-bg" aria-hidden="true"></div>
+    @* Darkened background: landscape on wide screens, portrait on phones (see site.css). A page with a picture of its own is
+       marked with its key (data-page), which /band.css uses. A video plays over the picture once the page has loaded (site.js),
+       except for visitors who have asked for less motion or to save data; the picture stays as the stand-in. *@
+    <div class="site-bg" aria-hidden="true" data-page="@background.PicturePage">
+        @if (background.Video is { } video)
+        {
+            <video class="site-bg-video" data-src="@video" muted loop playsinline preload="none" tabindex="-1"
+                   disablepictureinpicture disableremoteplayback></video>
+        }
+    </div>
 
     <header class="site-header">
         <nav class="navbar navbar-expand-lg" aria-label="Main">
