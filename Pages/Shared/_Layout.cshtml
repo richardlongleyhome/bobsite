@@ -39,11 +39,12 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="/band.css" />
 </head>
-<body>
+@{ var fitScreen = ViewData["FitScreen"] is true; }
+<body class="@(fitScreen ? "page-fit" : null)">
     @* Darkened background: landscape on wide screens, portrait on phones (see site.css). A page with a picture of its own is
        marked with its key (data-page), which /band.css uses. A video plays over the picture once the page has loaded (site.js),
        except for visitors who have asked for less motion or to save data; the picture stays as the stand-in. *@
-    <div class="site-bg" aria-hidden="true" data-page="@background.PicturePage">
+    <div class="site-bg @(background.Plain ? "site-bg-plain" : "")" aria-hidden="true" data-page="@background.PicturePage">
         @if (background.Video is { } video)
         {
             <video class="site-bg-video" data-src="@video" muted loop playsinline preload="none" tabindex="-1"
@@ -129,7 +130,9 @@
         </nav>
     </header>
 
-    <main class="container site-main" role="main">
+    @* A page that sets ViewData["FitScreen"] (Game) is exactly the screen's size, never scrolls, and fills the whole space
+       between the menu bar and the footer (body.page-fit in site.css). *@
+    <main class="@(fitScreen ? "site-main site-main-fit" : "container site-main")" role="main">
         @RenderBody()
     </main>
 

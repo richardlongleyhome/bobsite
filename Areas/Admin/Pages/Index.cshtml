@@ -51,14 +51,28 @@
                             }
                         </td>
                         <td>
-                            @foreach (var (culture, state) in row.Languages)
+                            @if (!row.Definition.Translatable)
                             {
-                                var (css, label) = TranslationStatus.Badge(state);
-                                <span class="badge lang-status @css" title="@culture: @label">@culture.ToUpperInvariant() &middot; @label</span>
+                                <span class="text-secondary small">Not translated</span>
+                            }
+                            else
+                            {
+                                foreach (var (culture, state) in row.Languages)
+                                {
+                                    var (css, label) = TranslationStatus.Badge(state);
+                                    <span class="badge lang-status @css" title="@culture: @label">@culture.ToUpperInvariant() &middot; @label</span>
+                                }
                             }
                         </td>
                         <td class="text-end">
-                            <a class="btn btn-sm btn-outline-primary" asp-page="/Content/Edit" asp-route-key="@row.Definition.Key">Edit</a>
+                            @if (row.Definition.AdminPage is { } adminPage)
+                            {
+                                <a class="btn btn-sm btn-outline-primary" asp-page="@adminPage">Edit</a>
+                            }
+                            else
+                            {
+                                <a class="btn btn-sm btn-outline-primary" asp-page="/Content/Edit" asp-route-key="@row.Definition.Key">Edit</a>
+                            }
                         </td>
                     </tr>
                 }

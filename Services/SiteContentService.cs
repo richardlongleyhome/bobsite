@@ -254,9 +254,12 @@ public sealed class SiteContentService(AppDbContext db, ITenantContext tenant, I
         return parts.Count == 0 ? null : string.Join("; ", parts);
     }
 
-    /// <summary>Whether a page is switched on. Pages that can't be switched off (Home; the Live Shows toggle's Upcoming and Past) always are.</summary>
-    private static bool IsOn(PageDefinition def, Dictionary<string, SitePage> pages) =>
-        !def.CanDisable || (pages.TryGetValue(def.Key, out var p) && p.IsEnabled);
+    /// <summary>
+    /// Whether a page is switched on. Pages that can't be switched off (Home; the Live Shows toggle's Upcoming and Past) always are.
+    /// Another band's own page (Game) never is.
+    /// </summary>
+    private bool IsOn(PageDefinition def, Dictionary<string, SitePage> pages) =>
+        def.IsFor(tenant.Current.Slug) && (!def.CanDisable || (pages.TryGetValue(def.Key, out var p) && p.IsEnabled));
 
     private async Task<Dictionary<string, SitePage>> GetPagesAsync() =>
         _pages ??= await db.SitePages.AsNoTracking().ToDictionaryAsync(p => p.PageKey);

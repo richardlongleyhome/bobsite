@@ -1,0 +1,75 @@
+@page
+@model BobSite.Areas.Admin.Pages.Game.IndexModel
+@{
+    ViewData["Title"] = "Game";
+}
+
+<partial name="_StatusMessage" model="Model.StatusMessage" />
+
+<p class="mb-2"><a asp-page="/Index">&larr; All pages</a></p>
+
+<div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3">
+    <h1 class="h3">Game</h1>
+    <span class="text-secondary small">"Don't Touch My Head". This page has no content or translations.</span>
+</div>
+
+<div class="admin-card mb-4">
+    <h2 class="h5">Page</h2>
+    <form method="post" asp-page-handler="Toggle" class="d-flex flex-wrap align-items-center gap-3">
+        <span>The Game page is <strong>@(Model.IsEnabled ? "on" : "off")</strong>@(Model.IsEnabled ? "." : ": it isn't in the site's menu.")</span>
+        <button type="submit" class="btn btn-sm @(Model.IsEnabled ? "btn-outline-secondary" : "btn-success")">
+            @(Model.IsEnabled ? "Switch off" : "Switch on")
+        </button>
+        @if (Model.IsEnabled)
+        {
+            <a class="btn btn-sm btn-outline-primary" href="@Url.Page("/Game", new { area = "" })" target="_blank" rel="noopener">View the game</a>
+        }
+    </form>
+</div>
+
+<div class="admin-card p-0">
+    <div class="p-3 pb-0">
+        <h2 class="h5">Top 5</h2>
+        <p class="text-secondary small mb-2">
+            Players type their own names, up to 10 letters. Delete any line that shouldn't be there; the next best score then moves up.
+        </p>
+    </div>
+    @if (Model.Board.Count == 0)
+    {
+        <p class="px-3 pb-3 mb-0">No scores yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Name</th>
+                        <th class="text-end">Score</th>
+                        <th>When</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Board.Count; i++)
+                    {
+                        var line = Model.Board[i];
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td><strong>@line.Name</strong></td>
+                            <td class="text-end">@line.Score</td>
+                            <td class="text-secondary small">@line.CreatedUtc.ToString("d MMM yyyy, HH:mm") UTC</td>
+                            <td class="text-end">
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@line.Id" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            data-confirm="Delete @line.Name (@line.Score) from the leaderboard? This can't be undone.">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -146,6 +146,18 @@ Added 5 December 2026, replacing the earlier idea of how the admin is reached.
 | 9.4 | A Subscribe page where visitors choose which pages' additions they want to hear about and give their email address | Done | Choices: every switched-on page with entries except Home and Contact (Live Shows once). Listed in Admin → Mailing list, with removal. *8 Dec 2026:* the form's wording (the line above the choices, the email label, the button, the note under it, the thank-you message and the error messages) is edited and translated in Admin → Pages → Subscribe under "Form wording", like page titles; a box left empty shows the default language's wording, or the built-in English. |
 | 9.5 | How the mailing list sends emails | Planned | Must include confirming the address first and an unsubscribe link in every email. |
 
+## 10. Game page
+
+Added 12 December 2026.
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 10.1 | A Game page for Rumkicks only, headed "Game", as the last menu item before the language selector | Done | The "Don't Touch My Head" browser game (built separately in `repos/game`), served from `wwwroot/games/yeawon/`. Pages can now belong to one band (`OnlyForBand` in the site map): other bands never get the page, its menu link or its admin row. Not on the Subscribe page. |
+| 10.2 | The game itself unchanged, apart from a top-5 leaderboard with names, shown on the opening screen and when the game ends | Done | A top-5 score asks for the player's name (up to 10 letters, any language) before the end screen, which then shows it on the board. Scores are shared through the site; opened on its own (index.html), the game keeps the top 5 in that browser. |
+| 10.3 | Admin: no content or translations; switch the page off, and delete leaderboard entries (e.g. an offensive name) | Done | Admin → Pages → Game → Edit. Deleting a line lets the next best score move up (the 20 best are kept). |
+| 10.4 | The game is as big as possible, always fully within the menu bar and the footer, with no scrolling and no visible heading *(requested 12 Dec 2026)* | Done | The page never scrolls; the stage is the biggest 16:9 that fits between the menu bar and the footer (full width, or full height and centred) and resizes with the window. The "Game" heading is kept for screen readers only. |
+| 10.5 | No background picture or video on the Game page *(requested 12 Dec 2026)* | Done | The stage doesn't fill the screen, so the page shows the plain dark colour instead (`NoBackground` in the site map). |
+
 ---
 
 ## Decisions made during Phase 1

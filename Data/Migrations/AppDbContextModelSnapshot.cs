@@ -229,6 +229,35 @@ namespace BobSite.Data.Migrations
                     b.ToTable("BandLanguages");
                 });
 
+            modelBuilder.Entity("BobSite.Data.Entities.GameScore", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BandId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BandId", "Score");
+
+                    b.ToTable("GameScores");
+                });
+
             modelBuilder.Entity("BobSite.Data.Entities.MediaFile", b =>
                 {
                     b.Property<int>("Id")
@@ -879,6 +908,15 @@ namespace BobSite.Data.Migrations
                 {
                     b.HasOne("BobSite.Data.Entities.Band", null)
                         .WithMany("Languages")
+                        .HasForeignKey("BandId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BobSite.Data.Entities.GameScore", b =>
+                {
+                    b.HasOne("BobSite.Data.Entities.Band", null)
+                        .WithMany()
                         .HasForeignKey("BandId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

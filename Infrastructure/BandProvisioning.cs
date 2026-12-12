@@ -57,7 +57,8 @@ public sealed partial class BandProvisioning(AppDbContext db, ILogger<BandProvis
         var existingContent = await db.PageContents.IgnoreQueryFilters()
             .Where(c => c.BandId == band.Id && c.Culture == band.DefaultCulture).Select(c => c.PageKey).ToListAsync();
 
-        foreach (var def in SiteMap.All)
+        // Pages that belong to one band only (Game: Rumkicks) are never created for the others.
+        foreach (var def in SiteMap.All.Where(d => d.IsFor(band.Slug)))
         {
             if (!existingPages.Contains(def.Key))
                 db.SitePages.Add(new SitePage { BandId = band.Id, PageKey = def.Key, IsEnabled = true, SortOrder = def.DefaultOrder });

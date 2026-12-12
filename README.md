@@ -146,6 +146,29 @@ picture stays visible when a wide screen crops it. Chosen pictures are resized i
 2560 px, JPEG) and stripped of camera data before upload, then stored like page editor pictures. `/band.css` gives each band
 its pictures and darkness as CSS variables, so the security policy needs no inline styles.
 
+## Game page (Rumkicks only)
+
+`/game` shows the "Don't Touch My Head" browser game, which is developed in its own folder (`repos/game`) and copied into
+`wwwroot/games/yeawon/`: `game.js`, `music/`, and the six pictures it uses from `animations/` (the drummer, `wanseo2.png`, shrunk
+to 600 px wide as `build-single-file.ps1` does). After changing the game, copy those files across again.
+
+The page belongs to one band only (`OnlyForBand: "rumkicks"` in `SiteMap`): no other band gets its page row, menu link or
+admin row, and `/game` is a 404 for them. It has no entries and no translations (`Translatable: false`), and its admin page is
+Admin → Pages → Game → Edit (`AdminPage`), where it is switched on or off and leaderboard lines are deleted.
+
+The page fits the screen exactly and never scrolls (`ViewData["FitScreen"]` in the layout, `body.page-fit` in site.css): the
+stage is the biggest 16:9 that fits in the space between the menu bar and the footer (full width, or full height and centred),
+measured by the browser with a CSS size container, so it follows the window as it is resized. The heading is for screen readers
+only. It never shows the site's background picture or video (`NoBackground`), just the plain dark colour, since the stage
+doesn't fill the screen.
+
+**Leaderboard.** The canvas's `data-` attributes give the game three addresses on the page: `?handler=Board` (the top 5),
+`?handler=Ticket` (fetched as each round starts) and `?handler=Score` (a top-5 score and name, posted with the page's antiforgery
+token). The game runs in the browser, so scores can't be proved genuine; to keep casual cheating out, a score needs a signed,
+single-use round ticket from at least 45 seconds earlier and at most 30 minutes old, must be between -9999 and 9999, and posts are rate-limited
+(10 per 10 minutes per IP). Names are cleaned on the server (up to 10 letters in any language, digits, single spaces, `-'.!?_&`).
+Only scores that make the top 5 are stored, and the best 20 are kept, so deleting a name lets the next one move up.
+
 ## Mailing list (Subscribe page)
 
 The Subscribe page (`/subscribe`, in the menu, can be switched off like any other page) lets visitors tick the pages they

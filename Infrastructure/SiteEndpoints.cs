@@ -105,7 +105,8 @@ public static class BackgroundImage
 /// <summary>What a public page shows behind it, worked out from Settings and the page's own choice.</summary>
 /// <param name="PicturePage">The page whose own pictures to show (see /band.css), or null for the site's pictures.</param>
 /// <param name="Video">The video to play over the picture, or null for the picture alone.</param>
-public sealed record ResolvedBackground(string? PicturePage, string? Video);
+/// <param name="Plain">No picture or video at all, just the plain dark colour (pages marked NoBackground in the site map: Game).</param>
+public sealed record ResolvedBackground(string? PicturePage, string? Video, bool Plain = false);
 
 public static class PageBackgrounds
 {
@@ -122,6 +123,9 @@ public static class PageBackgrounds
     /// <param name="pageKey">The page being shown, or null for pages outside the site map (such as the error page).</param>
     public static ResolvedBackground Resolve(TenantInfo t, string? pageKey)
     {
+        if (pageKey is not null && SiteMap.TryGet(pageKey, out var def) && def.NoBackground)
+            return new ResolvedBackground(null, null, Plain: true);
+
         var siteVideo = BackgroundImage.IsValid(t.BackgroundVideo) ? t.BackgroundVideo : null;
         var siteDefault = new ResolvedBackground(null, t.BackgroundDefault == BackgroundKind.Video ? siteVideo : null);
 

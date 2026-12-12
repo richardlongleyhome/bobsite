@@ -132,6 +132,29 @@ public class EditModel(
         DateOnly PostedDate, DateOnly? ExpiryDate, bool IsExpired, IReadOnlyDictionary<string, TranslationState> Languages,
         string? Group = null, int VideoCount = 0);
 
+    /// <summary>
+    /// Before any handler: another band's own page doesn't exist here, and a page with an admin page of its own (Game)
+    /// isn't edited here; opening it goes to its own page.
+    /// </summary>
+    public override async Task OnPageHandlerExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.PageHandlerExecutingContext context,
+        Microsoft.AspNetCore.Mvc.Filters.PageHandlerExecutionDelegate next)
+    {
+        if (SiteMap.TryGet(Key, out var def))
+        {
+            if (!def.IsFor(tenant.Current.Slug))
+            {
+                context.Result = NotFound();
+                return;
+            }
+            if (def.AdminPage is { } adminPage)
+            {
+                context.Result = HttpMethods.IsGet(Request.Method) ? RedirectToPage(adminPage) : NotFound();
+                return;
+            }
+        }
+        await next();
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (SiteMap.TryGet(Key, out var asked) && ToggleGroupOf(asked) is { } group)

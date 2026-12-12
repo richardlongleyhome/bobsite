@@ -30,7 +30,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
 
         // Parents first, each followed by its children. A toggle group's sub-pages (Live Shows: Upcoming, Past) are edited with the group,
         // so they get no row of their own; their titles (the toggle's labels) count towards the group's language status.
-        var ordered = SiteMap.All.Where(d => d.ParentKey is null)
+        var ordered = SiteMap.All.Where(d => d.ParentKey is null && d.IsFor(tenant.Current.Slug))
             .SelectMany(d => d.ChildrenOnPage ? [d] : new[] { d }.Concat(SiteMap.ChildrenOf(d.Key)));
 
         TranslationState StateOf(string pageKey, string culture)
@@ -89,7 +89,7 @@ public class IndexModel(AppDbContext db, ITenantContext tenant) : PageModel
 
     public async Task<IActionResult> OnPostToggleAsync(string key)
     {
-        if (!SiteMap.TryGet(key, out var def) || !def.CanDisable) return BadRequest();
+        if (!SiteMap.TryGetForBand(key, tenant.Current.Slug, out var def) || !def.CanDisable) return BadRequest();
 
         var page = await db.SitePages.FirstOrDefaultAsync(p => p.PageKey == key);
         if (page is null) return NotFound();

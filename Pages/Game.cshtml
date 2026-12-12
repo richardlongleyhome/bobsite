@@ -1,0 +1,35 @@
+@page
+@model GameModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    // The page is exactly the screen's size and never scrolls: the stage is as big as fits between the menu bar and the footer.
+    ViewData["FitScreen"] = true;
+}
+
+@* No visible heading: every bit of the space goes to the stage. The heading is kept for screen readers. *@
+<h1 class="visually-hidden">@Model.PageText.Title</h1>
+
+@* The game draws itself on the canvas (wwwroot/games/yeawon/game.js). The data- addresses are its leaderboard;
+   the name box sits over the canvas and is shown when a score makes the top 5. *@
+<div class="game-stage">
+    <div class="game-rotate-hint">&#x21bb; Turn your phone sideways for a bigger stage</div>
+    <div class="game-wrap" id="game-wrap">
+        <canvas id="game" width="960" height="540" aria-label="Don't Touch My Head: a game"
+                data-base="@Url.Content("~/games/yeawon/")"
+                data-board-url="@Url.Page("/Game", "Board")"
+                data-ticket-url="@Url.Page("/Game", "Ticket")"
+                data-score-url="@Url.Page("/Game", "Score")"
+                data-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
+            Your browser does not support the canvas element.
+        </canvas>
+        <form id="name-entry" class="name-entry" hidden autocomplete="off">
+            <label for="name-input" class="visually-hidden">Your name</label>
+            <input id="name-input" type="text" maxlength="10" spellcheck="false" autocapitalize="characters" enterkeyhint="done" />
+            <button type="submit">OK</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/games/yeawon/game.js" asp-append-version="true"></script>
+}

@@ -96,4 +96,7 @@ public static class RateLimits
 
     /// <summary>Public forms such as Subscribe: limits form posts per visitor; viewing the page isn't limited.</summary>
     public const string PublicForms = "public-forms";
+
+    /// <summary>The Game page's leaderboard: limits score posts per visitor.</summary>
+    public const string GameScores = "game-scores";
 }

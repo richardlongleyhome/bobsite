@@ -93,6 +93,12 @@ builder.Services.AddRateLimiter(o =>
             ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) })
         : RateLimitPartition.GetNoLimiter("get"));
+    // Game leaderboard: only top-5 scores are sent, and a round takes a minute, so this is plenty for a real player.
+    o.AddPolicy(RateLimits.GameScores, ctx => HttpMethods.IsPost(ctx.Request.Method)
+        ? RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) })
+        : RateLimitPartition.GetNoLimiter("get"));
 });
 
 // ---- Application services ----
@@ -103,6 +109,7 @@ builder.Services.AddScoped<EntryAdminService>();
 builder.Services.AddScoped<MediaService>();
 builder.Services.AddScoped<SocialLinkService>();
 builder.Services.AddScoped<MailingListService>();
+builder.Services.AddScoped<GameScoreService>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<BandProvisioning>();
 // Looks up a YouTube video's title when it is added in the page editor (only the video id is sent).

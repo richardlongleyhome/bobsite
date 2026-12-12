@@ -31,6 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ShopLinkTranslation> ShopLinkTranslations => Set<ShopLinkTranslation>();
     public DbSet<Subscriber> Subscribers => Set<Subscriber>();
     public DbSet<SubscriberPage> SubscriberPages => Set<SubscriberPage>();
+    public DbSet<GameScore> GameScores => Set<GameScore>();
     public DbSet<RegistrationInvite> RegistrationInvites => Set<RegistrationInvite>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -108,6 +109,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
             e.HasIndex(p => new { p.SubscriberId, p.PageKey }).IsUnique();
             // Same band filter as its subscriber, so a direct query never sees another band's rows.
             e.HasQueryFilter(p => p.Subscriber.BandId == CurrentBandId);
+        });
+
+        builder.Entity<GameScore>(e =>
+        {
+            e.HasIndex(s => new { s.BandId, s.Score });
+            e.HasOne<Band>().WithMany().HasForeignKey(s => s.BandId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<RegistrationInvite>(e =>
