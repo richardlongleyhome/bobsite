@@ -113,6 +113,28 @@ public class IndexModel(AppDbContext db, ITenantContext tenant, TenantStore tena
         return RedirectToPage();
     }
 
+    /// <summary>The menu bar's lettering: a style and two colours. A colour left at the standard one is stored as null.</summary>
+    public async Task<IActionResult> OnPostMenuAsync(MenuStyle menuStyle, string? menuText, string? menuEdge)
+    {
+        await LoadAsync();
+        var text = MenuLettering.CleanColour(menuText);
+        var edge = MenuLettering.CleanColour(menuEdge);
+        if (!Enum.IsDefined(menuStyle) || (!string.IsNullOrEmpty(menuText) && text is null) || (!string.IsNullOrEmpty(menuEdge) && edge is null))
+        {
+            StatusMessage = "Error: a colour code should be # followed by six letters or numbers (0-9, a-f), such as #d80086. Nothing was changed.";
+            return RedirectToPage();
+        }
+
+        Band.MenuStyle = menuStyle;
+        Band.MenuTextColour = text == MenuLettering.DefaultText ? null : text;
+        Band.MenuEdgeColour = edge == MenuLettering.DefaultEdge ? null : edge;
+        await db.SaveChangesAsync();
+        tenantStore.Invalidate();
+
+        StatusMessage = "Menu lettering saved.";
+        return RedirectToPage();
+    }
+
     public async Task<IActionResult> OnPostAddLanguageAsync()
     {
         await LoadAsync();

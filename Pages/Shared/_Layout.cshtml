@@ -35,6 +35,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@fullTitle</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/menu-style.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="/band.css" />
 </head>
@@ -50,7 +51,7 @@
         }
     </div>
 
-    <header class="site-header">
+    <header class="site-header" data-menu-style="@MenuLettering.KeyOf(tenant.MenuStyle)">
         <nav class="navbar navbar-expand-lg" aria-label="Main">
             <div class="container">
                 <a class="navbar-brand" asp-page="/Index">@tenant.Name</a>

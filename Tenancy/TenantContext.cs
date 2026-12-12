@@ -15,7 +15,10 @@ public sealed record TenantInfo(
     string? Logo,
     string? BackgroundVideo,
     Data.Entities.BackgroundKind BackgroundDefault,
-    IReadOnlyDictionary<string, PageBackgroundInfo> PageBackgrounds);
+    IReadOnlyDictionary<string, PageBackgroundInfo> PageBackgrounds,
+    Data.Entities.MenuStyle MenuStyle,
+    string? MenuTextColour,
+    string? MenuEdgeColour);
 
 /// <summary>A page's background choice and its own files (only pages that don't simply follow the site are listed).</summary>
 public sealed record PageBackgroundInfo(Data.Entities.PageBackgroundMode Mode, string? Picture, string? PhonePicture, string? Video);

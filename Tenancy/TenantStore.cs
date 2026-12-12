@@ -81,6 +81,7 @@ public sealed class TenantStore(IServiceScopeFactory scopeFactory, IMemoryCache 
 
         return new TenantInfo(band.Id, band.Name, band.Slug, band.DefaultCulture, cultures,
             band.BackgroundLandscape, band.BackgroundPortrait, band.BackgroundDarkness, band.BackgroundFocus, band.DefaultFont, band.Logo,
-            band.BackgroundVideo, band.BackgroundDefault, pageBackgrounds);
+            band.BackgroundVideo, band.BackgroundDefault, pageBackgrounds,
+            band.MenuStyle, band.MenuTextColour, band.MenuEdgeColour);
     }
 }

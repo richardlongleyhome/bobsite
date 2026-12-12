@@ -144,6 +144,17 @@ namespace BobSite.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("MenuEdgeColour")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<int>("MenuStyle")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MenuTextColour")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

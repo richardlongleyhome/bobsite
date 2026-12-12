@@ -95,27 +95,13 @@ body {
     font-weight: 700;
     letter-spacing: .04em;
     text-transform: uppercase;
-    color: var(--text);
     white-space: normal;
 }
 
-.navbar-brand:hover { color: var(--accent); }
-
-.site-menu .nav-link,
-.site-menu .dropdown-item {
-    color: var(--text);
-}
-
-.site-menu .nav-link:hover,
-.site-menu .nav-link.active,
-.site-menu .dropdown-item:hover {
-    color: var(--accent);
-}
-
+/* The menu's colours and lettering style come from Settings: see menu-style.css. */
 .site-menu .dropdown-item.active,
 .site-menu .dropdown-item:active {
     background: transparent;
-    color: var(--accent);
     font-weight: 600;
 }
 
@@ -154,6 +140,13 @@ body {
         letter-spacing: .1em;
         border-bottom: 0 !important;
         padding-bottom: .2rem !important;
+    }
+
+    /* The group headings are labels, not links: they stay plain grey whatever the menu lettering is. */
+    [data-menu-style] .site-menu .nav-group > .dropdown-toggle {
+        color: var(--text-muted) !important;
+        text-shadow: none !important;
+        font-weight: 400 !important;
     }
 
     .site-menu .nav-group > .dropdown-toggle::after { display: none; }
@@ -564,3 +557,4 @@ body {
 .subscribe-done { margin: 0; font-size: 1.15rem; }
 /* Spam trap: off-screen rather than display:none, which some bots skip. */
 .hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+

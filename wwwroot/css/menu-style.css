@@ -1,0 +1,58 @@
+/* ==========================================================================
+   Menu lettering (Admin → Settings → Menu lettering)
+   Used by the site's header and by the preview in Settings. Everything is scoped to an element with data-menu-style
+   (plain, shadow, outline, outline-shadow or glow). The colours come from /band.css: --menu-text for the letters and
+   --menu-edge for the second colour (the outline, shadow or glow; in the plain style, hover and the current page).
+   In the decorated styles, hover and the current page swap the two colours round.
+   ========================================================================== */
+
+[data-menu-style] {
+    --menu-text-c: var(--menu-text, #ecebe8);
+    --menu-edge-c: var(--menu-edge, #e8b04a);
+}
+
+[data-menu-style] :is(.navbar-brand, .offcanvas-title, .nav-link:not(.admin-link), .dropdown-item) {
+    color: var(--menu-text-c);
+    text-shadow: var(--menu-shadow, none);
+}
+
+[data-menu-style] :is(.navbar-brand, .nav-link:not(.admin-link), .dropdown-item):is(:hover, :focus-visible, .active) {
+    color: var(--menu-edge-c);
+    text-shadow: var(--menu-shadow-on, none);
+}
+
+/* Drop shadow */
+[data-menu-style="shadow"] {
+    --menu-shadow: 2px 2px 0 var(--menu-edge-c);
+    --menu-shadow-on: 2px 2px 0 var(--menu-text-c);
+}
+
+/* Outline, and bold outline with a black shadow. Eight 1px shadows make an outline that follows each letter. */
+[data-menu-style="outline"],
+[data-menu-style="outline-shadow"] {
+    --menu-shadow:
+        -1px -1px 0 var(--menu-edge-c), 0 -1px 0 var(--menu-edge-c), 1px -1px 0 var(--menu-edge-c), 1px 0 0 var(--menu-edge-c),
+        1px 1px 0 var(--menu-edge-c), 0 1px 0 var(--menu-edge-c), -1px 1px 0 var(--menu-edge-c), -1px 0 0 var(--menu-edge-c);
+    --menu-shadow-on:
+        -1px -1px 0 var(--menu-text-c), 0 -1px 0 var(--menu-text-c), 1px -1px 0 var(--menu-text-c), 1px 0 0 var(--menu-text-c),
+        1px 1px 0 var(--menu-text-c), 0 1px 0 var(--menu-text-c), -1px 1px 0 var(--menu-text-c), -1px 0 0 var(--menu-text-c);
+}
+
+[data-menu-style="outline-shadow"] :is(.navbar-brand, .offcanvas-title, .nav-link:not(.admin-link), .dropdown-item) {
+    font-weight: 800;
+    text-shadow: var(--menu-shadow), 3px 3px 0 #000;
+}
+
+[data-menu-style="outline-shadow"] :is(.navbar-brand, .nav-link:not(.admin-link), .dropdown-item):is(:hover, :focus-visible, .active) {
+    text-shadow: var(--menu-shadow-on), 3px 3px 0 #000;
+}
+
+/* Glow */
+[data-menu-style="glow"] {
+    --menu-shadow: 0 0 6px color-mix(in srgb, var(--menu-edge-c) 75%, transparent), 0 0 1px var(--menu-edge-c);
+    --menu-shadow-on: 0 0 6px color-mix(in srgb, var(--menu-text-c) 90%, transparent), 0 0 1px var(--menu-text-c);
+}
+
+[data-menu-style="glow"] :is(.navbar-brand, .offcanvas-title, .nav-link:not(.admin-link), .dropdown-item) {
+    font-weight: 700;
+}

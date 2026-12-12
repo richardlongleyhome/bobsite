@@ -47,6 +47,17 @@ public class Band
     [MaxLength(500)]
     public string? Logo { get; set; }
 
+    /// <summary>How the menu bar's lettering is drawn (see <see cref="Infrastructure.MenuLettering"/>).</summary>
+    public MenuStyle MenuStyle { get; set; } = MenuStyle.Plain;
+
+    /// <summary>Colour of the menu's letters, as #rrggbb. Null = the standard colour.</summary>
+    [MaxLength(7)]
+    public string? MenuTextColour { get; set; }
+
+    /// <summary>The menu's second colour (#rrggbb): the outline, shadow or glow, or in the plain style the hover and current-page colour. Null = the standard colour.</summary>
+    [MaxLength(7)]
+    public string? MenuEdgeColour { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
@@ -84,4 +95,14 @@ public enum BackgroundKind
 {
     Picture = 0,
     Video = 1,
+}
+
+/// <summary>The styles for the menu bar's lettering (Settings → Menu lettering).</summary>
+public enum MenuStyle
+{
+    Plain = 0,
+    Shadow = 1,
+    Outline = 2,
+    OutlineShadow = 3,
+    Glow = 4,
 }

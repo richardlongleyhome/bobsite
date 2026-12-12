@@ -41,6 +41,70 @@
 </div>
 
 <div class="admin-card">
+    <h2 class="h5">Menu lettering</h2>
+    <p class="text-secondary small">
+        How the band name and the menu along the top of the site are drawn. Hover over the preview to see the current-page colours.
+    </p>
+    @{
+        var menuText = MenuLettering.CleanColour(Model.Band.MenuTextColour) ?? MenuLettering.DefaultText;
+        var menuEdge = MenuLettering.CleanColour(Model.Band.MenuEdgeColour) ?? MenuLettering.DefaultEdge;
+        var isPlain = Model.Band.MenuStyle == MenuStyle.Plain;
+    }
+    @* js/menu-settings.js updates the preview as the choices change; css/menu-style.css draws it exactly as the site does. *@
+    <form method="post" asp-page-handler="Menu" data-menu-form>
+        <div class="menu-preview mb-3" data-menu-style="@MenuLettering.KeyOf(Model.Band.MenuStyle)" data-menu-preview aria-hidden="true">
+            <span class="navbar-brand">@Model.Band.Name</span>
+            <span class="nav-link active">Home</span>
+            <span class="nav-link">Music</span>
+            <span class="nav-link">Live Shows</span>
+            <span class="nav-link">Contact</span>
+        </div>
+        <div class="row g-4 mb-3">
+            <fieldset class="col-md-6">
+                <legend class="form-label fs-6 mb-1">Style</legend>
+                @foreach (var o in MenuLettering.Options)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="menuStyle" id="menu-@o.Key" value="@o.Style" data-key="@o.Key"
+                               checked="@(Model.Band.MenuStyle == o.Style)" />
+                        <label class="form-check-label" for="menu-@o.Key">@o.Label <span class="d-block text-secondary small">@o.Help</span></label>
+                    </div>
+                }
+            </fieldset>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label" for="menuText">Letters</label>
+                    <div class="d-flex gap-2 align-items-center">
+                        <input type="color" class="form-control form-control-color" value="@menuText" data-colour-for="menuText"
+                               aria-label="Pick the letters colour" />
+                        <input type="text" class="form-control colour-code" id="menuText" name="menuText" value="@menuText"
+                               maxlength="7" pattern="#?[0-9a-fA-F]{6}" spellcheck="false" autocomplete="off"
+                               data-default="@MenuLettering.DefaultText" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="menuEdge">
+                        <span data-edge-label="plain" hidden="@(isPlain ? null : "hidden")">Current page and hover</span>
+                        <span data-edge-label="other" hidden="@(isPlain ? "hidden" : null)">Outline, shadow or glow</span>
+                    </label>
+                    <div class="d-flex gap-2 align-items-center">
+                        <input type="color" class="form-control form-control-color" value="@menuEdge" data-colour-for="menuEdge"
+                               aria-label="Pick the second colour" />
+                        <input type="text" class="form-control colour-code" id="menuEdge" name="menuEdge" value="@menuEdge"
+                               maxlength="7" pattern="#?[0-9a-fA-F]{6}" spellcheck="false" autocomplete="off"
+                               data-default="@MenuLettering.DefaultEdge" />
+                    </div>
+                    <div class="form-text">Use the colour box, or type a colour code such as #d80086.</div>
+                    <div class="form-text" data-edge-label="other" hidden="@(isPlain ? "hidden" : null)">The page you're on, and the one under the pointer, swap the two colours round.</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-menu-reset>Standard colours</button>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save menu lettering</button>
+    </form>
+</div>
+
+<div class="admin-card">
     <h2 class="h5">Background</h2>
     <p class="text-secondary small">
         Shown behind every page, with a black layer over it so white text always stands out.
@@ -215,4 +279,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/background-settings.js" asp-append-version="true"></script>
+    <script src="~/js/menu-settings.js" asp-append-version="true"></script>
 }

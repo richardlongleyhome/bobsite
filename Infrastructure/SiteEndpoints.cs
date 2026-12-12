@@ -42,7 +42,7 @@ public static class SiteEndpoints
             return Results.File(file.Path, file.ContentType, enableRangeProcessing: true);
         });
 
-        // Per-band CSS variables for the background images and their dark layer (keeps the CSP free of inline styles).
+        // Per-band CSS variables for the background images and their dark layer, and the menu's colours (keeps the CSP free of inline styles).
         app.MapGet("/band.css", (ITenantContext tenant) =>
         {
             var t = tenant.Current;
@@ -53,6 +53,8 @@ public static class SiteEndpoints
                 css.Append($"--bg-portrait:url(\"{t.BackgroundPortrait}\");");
             css.Append($"--site-overlay:{BackgroundImage.Overlay(t.BackgroundDarkness)};");
             css.Append($"--bg-position:center {Math.Clamp(t.BackgroundFocus, 0, 100)}%;");
+            css.Append($"--menu-text:{MenuLettering.CleanColour(t.MenuTextColour) ?? MenuLettering.DefaultText};");
+            css.Append($"--menu-edge:{MenuLettering.CleanColour(t.MenuEdgeColour) ?? MenuLettering.DefaultEdge};");
             css.Append('}');
 
             // Pages with a picture of their own: the layout marks the background layer with the page's key (data-page).
