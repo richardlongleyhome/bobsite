@@ -344,24 +344,9 @@
         p.w = Math.round(ow * p.scale);
         const cx = ox * k, cy = oy * k, cw = ow * k, ch = oh * k;
         p.h = p.height;
-
-        let src = img, sx = cx, sy = cy, sw = cw, sh = ch;
-        while (sw / 2 >= p.w * 1.01) {
-          const half = document.createElement('canvas');
-          half.width = Math.round(sw / 2); half.height = Math.round(sh / 2);
-          const hc = half.getContext('2d');
-          hc.imageSmoothingEnabled = true;
-          hc.imageSmoothingQuality = 'high';
-          hc.drawImage(src, sx, sy, sw, sh, 0, 0, half.width, half.height);
-          src = half; sx = 0; sy = 0; sw = half.width; sh = half.height;
-        }
-        const c = document.createElement('canvas');
-        c.width = p.w; c.height = p.h;
-        const g = c.getContext('2d');
-        g.imageSmoothingEnabled = sw !== p.w || sh !== p.h;
-        g.imageSmoothingQuality = 'high';
-        g.drawImage(src, sx, sy, sw, sh, 0, 0, p.w, p.h);
-        p.canvas = c;
+        p.img = img;
+        p.srcRect = [cx, cy, cw, ch];
+        const g = paintBand(p);
 
         // Exact outline for clicks, when the browser allows reading pixels.
         try {
@@ -376,6 +361,39 @@
       img.onerror = () => reject(new Error('Could not load ' + p.src));
       img.src = asset(p.src);
     })));
+  }
+
+  // Draw a band member, at its drawn size, onto its own off-screen canvas.
+  // Browsers may wipe off-screen canvases to save memory (for example while
+  // the tab or phone is in the background), so this is run again whenever
+  // that happens; see drawBandMember.
+  function paintBand(p) {
+    if (!p.canvas) {
+      p.canvas = document.createElement('canvas');
+      p.canvas.width = p.w; p.canvas.height = p.h;
+      // willReadFrequently keeps the canvas in ordinary memory, which
+      // browsers wipe far less often than graphics-card memory.
+      p.ctx = p.canvas.getContext('2d', { willReadFrequently: true });
+      p.canvas.addEventListener('contextrestored', () => paintBand(p));
+    }
+    const g = p.ctx;
+    const img = p.img;
+    let [sx, sy, sw, sh] = p.srcRect;
+    let src = img;
+    while (sw / 2 >= p.w * 1.01) {
+      const half = document.createElement('canvas');
+      half.width = Math.round(sw / 2); half.height = Math.round(sh / 2);
+      const hc = half.getContext('2d');
+      hc.imageSmoothingEnabled = true;
+      hc.imageSmoothingQuality = 'high';
+      hc.drawImage(src, sx, sy, sw, sh, 0, 0, half.width, half.height);
+      src = half; sx = 0; sy = 0; sw = half.width; sh = half.height;
+    }
+    g.clearRect(0, 0, p.w, p.h);
+    g.imageSmoothingEnabled = sw !== p.w || sh !== p.h;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, sx, sy, sw, sh, 0, 0, p.w, p.h);
+    return g;
   }
 
   const bandLeft = p => Math.round(p.x - p.w / 2);
@@ -1039,6 +1057,16 @@
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(Math.round(p.x - hw), Math.round(p.baseY - 6), hw * 2, 8);
     ctx.fillRect(Math.round(p.x - hw - 10), Math.round(p.baseY - 4), hw * 2 + 20, 4);
+    if (p.ctx.isContextLost && p.ctx.isContextLost()) {
+      // Its canvas was wiped: draw from the original image until the browser
+      // hands the canvas back (then paintBand redraws it).
+      const [sx, sy, sw, sh] = p.srcRect;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(p.img, sx, sy, sw, sh, bandLeft(p), bandTop(p), p.w, p.h);
+      ctx.restore();
+      return;
+    }
     ctx.drawImage(p.canvas, bandLeft(p), bandTop(p));
   }
 
